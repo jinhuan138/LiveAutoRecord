@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - '**'
+    paths:
+      - 'apps/electron/package.json'
 
 permissions:
   contents: read
