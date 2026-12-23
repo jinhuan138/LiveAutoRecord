@@ -36,6 +36,12 @@ export interface DanmakuStyle {
   timeOffset?: number
 }
 
+export type ClientUpdateStatus =
+  | { state: 'idle' }
+  | { state: 'available'; version: string }
+  | { state: 'downloading'; version: string; percent: number | null }
+  | { state: 'downloaded'; version: string }
+
 /** electron render 给 web 暴露的 API */
 export interface ClientAPI {
   getVersion(): string
@@ -45,6 +51,8 @@ export interface ClientAPI {
   openRecordDirectory(recordId: string): Promise<boolean>
   /** 手动检查新版本，结果由客户端通过系统对话框提示 */
   checkForUpdates(): Promise<void>
+  getUpdateStatus(): Promise<ClientUpdateStatus>
+  onUpdateStatusChange(listener: (status: ClientUpdateStatus) => void): () => void
 }
 
 export * from './steno'

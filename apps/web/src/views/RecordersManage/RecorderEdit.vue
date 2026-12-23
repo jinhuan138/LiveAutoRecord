@@ -91,7 +91,6 @@
       <v-btn @click="applyOrAddRecorder" :loading="operating || parsing" :disabled="operating">
         {{ parsing ? $t('edit.waiting_for_parsing') : isCreating ? $t('common.add') : $t('common.apply') }}
       </v-btn>
-      <v-btn v-if="!isCreating" @click="removeRecorder" :loading="operating">{{ $t('common.delete') }}</v-btn>
       <v-btn @click="$router.back" :disabled="operating">{{ $t('common.cancel') }}</v-btn>
     </v-card-actions>
   </v-card>
@@ -219,13 +218,5 @@ const applyOrAddRecorder = async () => {
   } finally {
     operating.value = false
   }
-}
-
-const removeRecorder = async () => {
-  operating.value = true
-  await RecorderService.removeRecorder(recorderId)
-  operating.value = false
-
-  router.back()
 }
 </script>

@@ -8,6 +8,7 @@ import path from 'path'
 import { app, dialog, net, shell, BrowserWindow } from 'electron'
 // electron-updater 是 CJS 包，autoUpdater 以 getter 导出，ESM 下无法具名导入
 import electronUpdater, { type AppUpdater, type CancellationToken, type UpdateInfo } from 'electron-updater'
+import type { ClientUpdateStatus } from '@autorecord/shared'
 import { logger } from './logger'
 import { paths } from './env'
 import { getSettings } from './settings'
@@ -150,6 +151,26 @@ function updateState(patch: Partial<UpdaterState>): void {
   writeJSONFileSync<UpdaterState>(updaterStatePath, { ...readState(), ...patch })
 }
 
+let updateStatus: ClientUpdateStatus | undefined
+
+export function getUpdateStatus(): ClientUpdateStatus {
+  if (updateStatus) return updateStatus
+  const { downloadedVersion } = readState()
+  if (isAutoUpdateSupported() && downloadedVersion && isNewerVersion(downloadedVersion, app.getVersion())) {
+    return { state: 'downloaded', version: downloadedVersion }
+  }
+  return { state: 'idle' }
+}
+
+function setUpdateStatus(status: ClientUpdateStatus): void {
+  updateStatus = status
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
+      window.webContents.send('update-status-change', status)
+    }
+  }
+}
+
 function getDialogWindow(): BrowserWindow | undefined {
   return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
 }
@@ -179,7 +200,15 @@ function getUpdater(): AppUpdater {
 /** 有新版本时返回更新信息 */
 async function checkWithUpdater(): Promise<UpdateInfo | null> {
   const result = await getUpdater().checkForUpdates()
-  return result?.isUpdateAvailable ? result.updateInfo : null
+  if (!result?.isUpdateAvailable) {
+    setUpdateStatus({ state: 'idle' })
+    return null
+  }
+
+  const { version } = result.updateInfo
+  const state = readState().downloadedVersion === version ? 'downloaded' : 'available'
+  setUpdateStatus({ state, version })
+  return result.updateInfo
 }
 
 function setTaskbarProgress(progress: number) {
@@ -191,20 +220,34 @@ function setTaskbarProgress(progress: number) {
 /** 下载 checkWithUpdater 检查到的版本，已下载过时会校验并直接使用缓存 */
 async function downloadUpdate(
   version: string,
-  showProgress: boolean,
+  showTaskbarProgress: boolean,
   cancellationToken?: CancellationToken,
 ): Promise<void> {
   const instance = getUpdater()
-  const onProgress = (info: { percent: number }) => setTaskbarProgress(info.percent / 100)
-  if (showProgress) instance.on('download-progress', onProgress)
+  let lastPercent: number | null = null
+  const onProgress = (info: { percent: number }) => {
+    if (!Number.isFinite(info.percent)) return
+    const percent = Math.min(100, Math.max(0, Math.floor(info.percent)))
+    if (percent === lastPercent) return
+    lastPercent = percent
+    setUpdateStatus({ state: 'downloading', version, percent })
+    if (showTaskbarProgress) setTaskbarProgress(percent / 100)
+  }
+  const currentStatus = getUpdateStatus()
+  if (currentStatus.state !== 'downloaded' || currentStatus.version !== version) {
+    setUpdateStatus({ state: 'downloading', version, percent: null })
+  }
+  instance.on('download-progress', onProgress)
   try {
     await instance.downloadUpdate(cancellationToken)
     updateState({ downloadedVersion: version })
+    setUpdateStatus({ state: 'downloaded', version })
+  } catch (error) {
+    setUpdateStatus({ state: 'available', version })
+    throw error
   } finally {
-    if (showProgress) {
-      instance.off('download-progress', onProgress)
-      setTaskbarProgress(-1)
-    }
+    instance.off('download-progress', onProgress)
+    if (showTaskbarProgress) setTaskbarProgress(-1)
   }
 }
 
@@ -247,12 +290,14 @@ async function checkAndNotify(manual: boolean): Promise<void> {
   }
 
   if (!isNewerVersion(release.version, currentVersion)) {
+    setUpdateStatus({ state: 'idle' })
     if (manual) {
       await showMessageBox({ type: 'info', title: t.title, message: t.latest(currentVersion), buttons: [t.ok] })
     }
     return
   }
 
+  setUpdateStatus({ state: 'available', version: release.version })
   if (!manual && readState().skippedVersion === release.version) return
 
   const { response } = await showMessageBox({

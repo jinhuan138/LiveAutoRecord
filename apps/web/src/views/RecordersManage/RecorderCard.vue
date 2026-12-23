@@ -55,7 +55,7 @@
       />
     </v-card-text>
 
-    <v-card-actions class="border-t justify-end">
+    <v-card-actions class="border-t flex-wrap justify-end">
       <v-btn v-if="recorder.state === 'idle'" @click="startRecord" :loading="requestingRecord" size="small">
         {{ $t('recorder.refresh') }}
       </v-btn>
@@ -80,8 +80,24 @@
           {{ $t('common.settings') }}
         </v-btn>
       </router-link>
-      <!-- TODO: 删除做到右上角 hover 时的 x -->
+      <v-btn size="small" color="error" @click="showDeleteDialog">
+        {{ $t('common.delete') }}
+      </v-btn>
     </v-card-actions>
+
+    <v-dialog v-model="deleteDialogVisible" :persistent="deleting" max-width="440">
+      <v-card :title="$t('recorder.delete_title')">
+        <v-card-text>
+          {{ $t('recorder.delete_confirmation', { name: recorder.remarks || recorder.channelId }) }}
+          <v-alert v-if="deleteFailed" class="mt-3" type="error" :text="$t('recorder.delete_failed')" />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="deleting" @click="deleteDialogVisible = false">{{ $t('common.cancel') }}</v-btn>
+          <v-btn color="error" :loading="deleting" @click="removeRecorder">{{ $t('common.delete') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 
@@ -99,6 +115,28 @@ const ffmpegArgsDialogAvailable = computed(() => recorder.recordHandle?.ffmpegAr
 
 const requestingRecord = ref(false)
 const requestingDisableAutoCheck = ref(false)
+const deleteDialogVisible = ref(false)
+const deleting = ref(false)
+const deleteFailed = ref(false)
+
+const showDeleteDialog = () => {
+  deleteFailed.value = false
+  deleteDialogVisible.value = true
+}
+
+const removeRecorder = async () => {
+  if (deleting.value) return
+  deleting.value = true
+  deleteFailed.value = false
+  try {
+    await RecorderService.removeRecorder(recorder.id)
+    deleteDialogVisible.value = false
+  } catch {
+    deleteFailed.value = true
+  } finally {
+    deleting.value = false
+  }
+}
 
 const stateText = computed(
   () =>

@@ -380,6 +380,17 @@
               >
                 {{ t('settings.check_update') }}
               </v-btn>
+              <div v-if="updateStatusText" class="my-2 max-w-sm">
+                <div role="status">{{ updateStatusText }}</div>
+                <v-progress-linear
+                  v-if="updateStatus.state === 'downloading'"
+                  class="mt-1"
+                  color="primary"
+                  :aria-label="t('settings.update_downloading', { version: updateStatus.version })"
+                  :indeterminate="updateStatus.percent === null"
+                  :model-value="updateStatus.percent ?? 0"
+                />
+              </div>
             </td>
           </tr>
           <tr>
@@ -421,8 +432,9 @@ import { useEffectInLifecycle } from '../../hooks'
 import { InteractionService } from '../../services/InteractionService'
 import { i18nOpts } from '../../i18n'
 
-const isClient = ClientService.isClientMode()
-const version = ClientService.getClientAPI()?.getVersion()
+const clientAPI = ClientService.getClientAPI()
+const isClient = clientAPI !== null
+const version = clientAPI?.getVersion()
 const router = useRouter()
 const manager = ref<API.getManager.Resp>()
 const managerDefault = ref<API.getManagerDefault.Resp>()
@@ -448,6 +460,8 @@ const currentSavePathPreview = computed(() => {
 })
 const noticeFormatAlertVisible = ref(false)
 const checkingUpdate = ref(false)
+type UpdateStatus = Awaited<ReturnType<NonNullable<typeof clientAPI>['getUpdateStatus']>>
+const updateStatus = shallowRef<UpdateStatus>({ state: 'idle' })
 
 // Provider 鉴权相关状态
 const providers = ref<API.getProviders.Resp>()
@@ -464,8 +478,48 @@ const providersWithAuth = computed(() => {
 const { locale: appLocale } = useI18n()
 const { t, locale: innerLocale } = useI18n({ ...i18nOpts, locale: appLocale.value })
 
+const updateStatusText = computed(() => {
+  const status = updateStatus.value
+  switch (status.state) {
+    case 'idle':
+      return ''
+    case 'available':
+      return t('settings.update_available', { version: status.version })
+    case 'downloading':
+      return status.percent === null
+        ? t('settings.update_downloading', { version: status.version })
+        : t('settings.update_progress', { version: status.version, percent: status.percent })
+    case 'downloaded':
+      return t('settings.update_downloaded', { version: status.version })
+  }
+})
+
 useEffectInLifecycle(() => {
   return InteractionService.onEscapeWhenBody(() => router.back())
+})
+
+useEffectInLifecycle(() => {
+  if (typeof clientAPI?.getUpdateStatus !== 'function' || typeof clientAPI.onUpdateStatusChange !== 'function') {
+    return () => {}
+  }
+
+  let active = true
+  let receivedUpdate = false
+  const unsubscribe = clientAPI.onUpdateStatusChange((status) => {
+    receivedUpdate = true
+    updateStatus.value = status
+  })
+  void clientAPI
+    .getUpdateStatus()
+    .then((status) => {
+      if (active && !receivedUpdate) updateStatus.value = status
+    })
+    .catch(console.error)
+
+  return () => {
+    active = false
+    unsubscribe()
+  }
 })
 
 onMounted(async () => {
@@ -531,7 +585,6 @@ const selectSaveDirectory = async () => {
 }
 
 const checkForUpdates = async () => {
-  const clientAPI = ClientService.getClientAPI()
   if (!clientAPI) return
 
   checkingUpdate.value = true

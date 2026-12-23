@@ -9,7 +9,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 import { getRecord, startServer } from '@autorecord/http-server'
 import ffmpegPathFromModule from 'ffmpeg-static'
 import { getSettings, setSettings } from './settings'
-import { checkForUpdates, initAutoCheckForUpdates, installDownloadedUpdateOnStartup } from './updater'
+import { checkForUpdates, getUpdateStatus, initAutoCheckForUpdates, installDownloadedUpdateOnStartup } from './updater'
 import trayPNG from './assets/tray.png'
 import trayICO from './assets/tray.ico'
 import iconPNG from './assets/icon.png'
@@ -108,6 +108,7 @@ function initIPC() {
   })
 
   ipcMain.handle('check-for-updates', () => checkForUpdates(true))
+  ipcMain.handle('get-update-status', () => getUpdateStatus())
 }
 
 function createWindow() {
