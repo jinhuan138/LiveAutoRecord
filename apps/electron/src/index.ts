@@ -1,11 +1,12 @@
 import { logger } from './logger'
-import { dirname, join } from 'path'
+import { stat } from 'node:fs/promises'
+import { dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'node:url'
 import { app, dialog, ipcMain, screen, shell, BrowserWindow, Menu, Tray } from 'electron'
 import type { ProviderAuthFlow } from '@autorecord/manager'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-import { startServer } from '@autorecord/http-server'
+import { getRecord, startServer } from '@autorecord/http-server'
 import ffmpegPathFromModule from 'ffmpeg-static'
 import { getSettings, setSettings } from './settings'
 import { checkForUpdates, initAutoCheckForUpdates, installDownloadedUpdateOnStartup } from './updater'
@@ -91,6 +92,19 @@ function initIPC() {
     const window = BrowserWindow.fromWebContents(event.sender)
     const result = window ? await dialog.showOpenDialog(window, dialogOpts) : await dialog.showOpenDialog(dialogOpts)
     return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+
+  ipcMain.handle('open-record-directory', async (_event, recordId: unknown) => {
+    if (typeof recordId !== 'string') return false
+
+    const record = getRecord(recordId)
+    if (!record?.savePath) return false
+
+    const directory = dirname(resolve(record.savePath))
+    const directoryStats = await stat(directory).catch(() => undefined)
+    if (!directoryStats?.isDirectory()) return false
+
+    return (await shell.openPath(directory)) === ''
   })
 
   ipcMain.handle('check-for-updates', () => checkForUpdates(true))

@@ -100,6 +100,19 @@
         <span class="pl-3">{{ column.title }}</span>
       </template>
 
+      <template v-slot:item.savePath="{ item: record }">
+        <button
+          v-if="canOpenRecordDirectory && record.savePath"
+          type="button"
+          class="text-primary text-left break-words underline"
+          :title="$t('records.open_directory')"
+          @click="openRecordDirectory(record.id)"
+        >
+          {{ record.savePath }}
+        </button>
+        <span v-else>{{ record.savePath }}</span>
+      </template>
+
       <template v-slot:item.actions="{ value: record }">
         <div class="flex gap-0">
           <component
@@ -161,6 +174,7 @@ import type { API, ClientRecord, DanmakuBurnTask } from '@autorecord/http-server
 import { isAxiosError } from 'axios'
 import { intervalToDuration } from 'date-fns'
 import { RouteNames } from '../../router'
+import { ClientService } from '../../services/ClientService'
 import { LARServerService } from '../../services/LARServerService'
 import { useEffectInLifecycle } from '../../hooks'
 import { InteractionService } from '../../services/InteractionService'
@@ -171,6 +185,8 @@ const { locale, t } = useI18n()
 const { format, formatDuration } = useDateFNS()
 const route = useRoute()
 const router = useRouter()
+const clientAPI = ClientService.getClientAPI()
+const canOpenRecordDirectory = typeof clientAPI?.openRecordDirectory === 'function'
 const recorderId = computed(() => (route.name === RouteNames.RecorderRecords ? String(route.params.id) : undefined))
 
 type Record = ClientRecord & { generatingSRT?: boolean; generatingASS?: boolean }
@@ -297,6 +313,13 @@ onMounted(async () => {
     alert.value = { type: 'error', text: getRequestErrorText(err) }
   }
 })
+
+const openRecordDirectory = async (recordId: string) => {
+  if (!clientAPI) return
+
+  const opened = await clientAPI.openRecordDirectory(recordId).catch(() => false)
+  if (!opened) alert.value = { type: 'error', text: t('records.open_directory_failed') }
+}
 
 const genSRT = async (record: Record) => {
   if (record.generatingSRT) return

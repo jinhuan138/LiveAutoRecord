@@ -14,6 +14,7 @@ import { ServerOpts } from './types'
 import { createLogger } from './logger'
 
 export * from './routes/api_types'
+export { getRecord } from './db'
 
 export async function startServer(opts: PickPartial<ServerOpts, 'getSettings' | 'setSettings' | 'logger'> = {}) {
   const serverOpts: ServerOpts = {

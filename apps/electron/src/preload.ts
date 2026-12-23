@@ -13,6 +13,9 @@ const clientAPI: ClientAPI = {
   selectDirectory(opts) {
     return ipcRenderer.invoke('select-directory', opts)
   },
+  openRecordDirectory(recordId) {
+    return ipcRenderer.invoke('open-record-directory', recordId)
+  },
   checkForUpdates() {
     return ipcRenderer.invoke('check-for-updates')
   },

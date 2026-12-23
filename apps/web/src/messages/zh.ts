@@ -147,6 +147,8 @@ export default {
     field_duration: '录制时长',
     field_stop_reason: '终止原因',
     field_path: '路径',
+    open_directory: '打开录像所在目录',
+    open_directory_failed: '无法打开录像所在目录',
     field_action: '操作',
     file_not_exists: '文件不存在',
     play: '播放',

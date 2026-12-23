@@ -152,6 +152,8 @@ export default {
     field_duration: 'Recording duration',
     field_stop_reason: 'Stop reason',
     field_path: 'Path',
+    open_directory: 'Open recording folder',
+    open_directory_failed: 'Could not open the recording folder',
     field_action: 'Action',
     file_not_exists: 'File not exists',
     play: 'Play',

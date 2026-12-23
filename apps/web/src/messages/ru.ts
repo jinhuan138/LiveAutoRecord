@@ -153,6 +153,8 @@ export default {
     field_duration: 'Продолжительность записи',
     field_stop_reason: 'Причина остановки',
     field_path: 'Путь',
+    open_directory: 'Открыть папку записи',
+    open_directory_failed: 'Не удалось открыть папку записи',
     field_action: 'Действие',
     file_not_exists: 'Файл не существует',
     play: 'Воспроизвести',

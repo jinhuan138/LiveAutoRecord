@@ -42,6 +42,8 @@ export interface ClientAPI {
   getVersion(): string
   /** 打开系统的选择文件夹对话框，用户取消时返回 null */
   selectDirectory(opts?: { title?: string; defaultPath?: string }): Promise<string | null>
+  /** 打开录像所在目录，成功时返回 true */
+  openRecordDirectory(recordId: string): Promise<boolean>
   /** 手动检查新版本，结果由客户端通过系统对话框提示 */
   checkForUpdates(): Promise<void>
 }
