@@ -25,7 +25,7 @@ export function getDefaultDanmakuFontName(): string {
 export function resolveDanmakuStyle(style: DanmakuStyle = {}): Required<DanmakuStyle> {
   return {
     fontName: style.fontName?.trim() || getDefaultDanmakuFontName(),
-    fontSize: clamp(toNumber(style.fontSize, 48), 12, 200),
+    fontSize: clamp(toNumber(style.fontSize, 36), 12, 200),
     opacity: clamp(toNumber(style.opacity, 0.8), 0, 1),
     scrollDuration: clamp(toNumber(style.scrollDuration, 10), 1, 60),
     displayAreaRatio: clamp(toNumber(style.displayAreaRatio, 0.5), 0.05, 1),

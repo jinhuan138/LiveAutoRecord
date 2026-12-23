@@ -244,7 +244,7 @@
             v-model.number="danmakuStyle.fontSize"
             type="number"
             persistent-placeholder
-            placeholder="48"
+            placeholder="36"
           />
           <v-text-field
             :label="t('settings.danmaku_opacity')"

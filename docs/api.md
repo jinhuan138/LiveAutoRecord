@@ -740,7 +740,7 @@ PUT /api/settings
 | 字段               | 类型   | 默认值     | 说明                                            |
 | ------------------ | ------ | ---------- | ----------------------------------------------- |
 | `fontName`         | string | 按系统选择 | 字体，Windows 默认微软雅黑                      |
-| `fontSize`         | number | 48         | 字号，以 1080p 画面为基准，其他分辨率按比例缩放 |
+| `fontSize`         | number | 36         | 字号，以 1080p 画面为基准，其他分辨率按比例缩放 |
 | `opacity`          | number | 0.8        | 不透明度，0 ~ 1                                 |
 | `scrollDuration`   | number | 10         | 一条弹幕从右到左滚过屏幕的秒数                  |
 | `displayAreaRatio` | number | 0.5        | 弹幕占屏幕高度的比例，0 ~ 1                     |
