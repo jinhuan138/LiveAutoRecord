@@ -15,7 +15,7 @@ import {
   GiveGift,
 } from '@autorecord/manager'
 import { getInfo, getStream } from './stream'
-import { assertStringType, ensureFolderExist, replaceExtName, singleton } from './utils'
+import { assertStringType, ensureFolderExist, singleton } from './utils'
 import HuYaDanMu, { HuYaMessage } from 'huya-danmu-fix'
 
 function createRecorder(opts: RecorderCreateOpts): Recorder {
@@ -85,11 +85,8 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   // TODO: emit update event
 
   const savePath = getSavePath({ owner, title })
-  const extraDataSavePath = replaceExtName(savePath, '.json')
   const recordSavePath = savePath
   try {
-    // TODO: 这个 ensure 或许应该放在 createRecordExtraDataController 里实现？
-    ensureFolderExist(extraDataSavePath)
     ensureFolderExist(recordSavePath)
   } catch (err) {
     this.state = 'idle'
@@ -97,7 +94,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   }
 
   // TODO: 之后可能要结合 disableRecordMeta 之类的来确认是否要创建文件。
-  const extraDataController = createRecordExtraDataController(extraDataSavePath)
+  const extraDataController = createRecordExtraDataController(recordSavePath)
   extraDataController.setMeta({ title })
 
   let client: HuYaDanMu | null = null
@@ -198,7 +195,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
     // TODO: 这里可能会有内存泄露，因为事件还没清，之后再检查下看看。
     client?.stop()
     extraDataController.setMeta({ recordStopTimestamp: Date.now() })
-    await extraDataController.flush().catch((error) => {
+    await extraDataController.finalize().catch((error) => {
       this.emit('DebugLog', { type: 'danmaku', text: `Failed to write recording metadata: ${String(error)}` })
     })
 

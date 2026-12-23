@@ -136,7 +136,7 @@ router.route('/records/:id/extra_data').get(
     }
 
     try {
-      const payload = await readRecordExtraData(replaceExtName(record.savePath, '.json'))
+      const payload = await readRecordExtraData(record.savePath)
       res.json({ payload })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
@@ -149,7 +149,7 @@ router.route('/records/:id/ass').post(
   asyncRouteHandler(async (req, res) => {
     const { id } = req.params
     const record = db.getRecord(id)
-    if (record == null || !recordExtraDataExists(replaceExtName(record.savePath, '.json'))) {
+    if (record == null || !recordExtraDataExists(record.savePath)) {
       res.status(404).json({ payload: null })
       return
     }
@@ -173,11 +173,7 @@ router
   .post((req, res) => {
     const { id } = req.params
     const record = db.getRecord(id)
-    if (
-      record == null ||
-      !fs.existsSync(record.savePath) ||
-      !recordExtraDataExists(replaceExtName(record.savePath, '.json'))
-    ) {
+    if (record == null || !fs.existsSync(record.savePath) || !recordExtraDataExists(record.savePath)) {
       res.status(404).json({ payload: null })
       return
     }
@@ -203,21 +199,15 @@ export function createRouter(serverOpts: Pick<ServerOpts, 'getSettings'>) {
     asyncRouteHandler(async (req, res) => {
       const { id } = req.params
       const record = db.getRecord(id)
-      if (record == null) {
-        res.json({ payload: null }).status(404)
-        return
-      }
-
-      const extraDataPath = replaceExtName(record.savePath, '.json')
-      if (!recordExtraDataExists(extraDataPath)) {
-        res.json({ payload: null }).status(404)
+      if (record == null || !recordExtraDataExists(record.savePath)) {
+        res.status(404).json({ payload: null })
         return
       }
 
       // 感觉不用做什么优化，这里直接覆盖旧文件
       const srtPath = replaceExtName(record.savePath, '.srt')
       const { srtShowSender } = await serverOpts.getSettings()
-      await genSRTFile(extraDataPath, srtPath, srtShowSender)
+      await genSRTFile(record.savePath, srtPath, srtShowSender)
 
       res.json({
         // 考虑到服务端安全，这里就先只返回 filename

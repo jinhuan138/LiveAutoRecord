@@ -33,11 +33,6 @@ function findRecord(idOrPrefix: string): RecordModel {
   return matched[0]
 }
 
-function readExtraData(savePath: string) {
-  const extraDataPath = path.join(path.dirname(savePath), path.basename(savePath, path.extname(savePath)) + '.json')
-  return readRecordExtraData(extraDataPath)
-}
-
 export function createRecordsASSCommand(): Command {
   return new Command('ass')
     .description('Generate an ASS danmaku subtitle file next to the video')
@@ -53,7 +48,7 @@ Examples:
 
       try {
         const record = findRecord(id)
-        const extraData = await readExtraData(record.savePath)
+        const extraData = await readRecordExtraData(record.savePath)
         const videoInfo = await probeVideo(record.savePath).catch(() => ({ width: undefined, height: undefined }))
         const ass = generateDanmakuASS(extraData, {
           videoWidth: videoInfo.width,
@@ -101,7 +96,7 @@ Examples:
 
       try {
         const record = findRecord(id)
-        const extraData = await readExtraData(record.savePath)
+        const extraData = await readRecordExtraData(record.savePath)
         const settings = getSettings()
 
         let lastPercent = -1

@@ -36,7 +36,7 @@ export type ClientRecorder = Omit<
 
 export type ClientRecord = RecordModel & { isFileExists?: boolean }
 
-type GlobalSettings = Omit<Settings, 'autoGenerateSRTOnRecordStop' | 'autoBurnDanmakuOnRecordStop'>
+type GlobalSettings = Omit<Settings, 'autoBurnDanmakuOnRecordStop'>
 
 export namespace API {
   export namespace getRecorders {
@@ -68,7 +68,6 @@ export namespace API {
       | 'remarks'
       | 'disableAutoCheck'
       | 'disableProvideCommentsWhenRecording'
-      | 'autoGenerateSRTOnRecordStop'
       | 'autoBurnDanmakuOnRecordStop'
       | 'quality'
       | 'streamPriorities'

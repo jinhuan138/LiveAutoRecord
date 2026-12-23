@@ -3,6 +3,7 @@ import path from 'path'
 import {
   createRecorderManager,
   getRecordExtraDataLogPath,
+  getRecordExtraDataPath,
   readRecordExtraData,
   recordExtraDataExists,
   Recorder,
@@ -57,7 +58,6 @@ export const defaultManagerConfig: ManagerConfig = {
 
 export function addRecorderWithAutoIncrementId(args: RecorderCreateOpts<RecorderExtra>): Recorder<RecorderExtra> {
   return recorderManager.addRecorder({
-    autoGenerateSRTOnRecordStop: false,
     autoBurnDanmakuOnRecordStop: false,
     ...args,
     id: genRecorderIdInDB().toString(),
@@ -127,7 +127,7 @@ export async function initRecorderManager(serverOpts: ServerOpts): Promise<void>
   recorderManager.on('RecordStart', ({ recorder, recordHandle }) => {
     const recordId = recordHandle.id
     const recordDanmaku = !recorder.disableProvideCommentsWhenRecording
-    const { autoGenerateSRTOnRecordStop, autoBurnDanmakuOnRecordStop } = recorder
+    const { autoBurnDanmakuOnRecordStop } = recorder
 
     insertRecord({
       id: recordId,
@@ -143,16 +143,16 @@ export async function initRecorderManager(serverOpts: ServerOpts): Promise<void>
       if (recordHandle.id !== recordId) return
       recorderManager.off('RecordStop', updateRecordOnceRecordStop)
 
-      const { autoRemoveRecordWhenTinySize, srtShowSender } = await serverOpts.getSettings()
+      const { autoRemoveRecordWhenTinySize } = await serverOpts.getSettings()
       if (
         autoRemoveRecordWhenTinySize &&
         (!fs.existsSync(recordHandle.savePath) || fs.statSync(recordHandle.savePath).size === 0)
       ) {
-        const extraDataPath = replaceExtName(recordHandle.savePath, '.json')
+        const extraDataPath = getRecordExtraDataPath(recordHandle.savePath)
         // 直接把错误吞掉，影响不大
         function noop(): void {}
         fs.promises.rm(extraDataPath).catch(noop)
-        fs.promises.rm(getRecordExtraDataLogPath(extraDataPath)).catch(noop)
+        fs.promises.rm(getRecordExtraDataLogPath(recordHandle.savePath)).catch(noop)
         fs.promises.rm(recordHandle.savePath).catch(noop)
 
         removeRecord(recordId)
@@ -165,15 +165,8 @@ export async function initRecorderManager(serverOpts: ServerOpts): Promise<void>
         stopReason: reason,
       })
 
-      const extraDataPath = replaceExtName(recordHandle.savePath, '.json')
-      if (!recordDanmaku || !recordExtraDataExists(extraDataPath)) return
-
-      if (autoBurnDanmakuOnRecordStop) {
+      if (autoBurnDanmakuOnRecordStop && recordDanmaku && recordExtraDataExists(recordHandle.savePath)) {
         enqueueDanmakuBurn({ recordId, savePath: recordHandle.savePath, waitForFileStable: true })
-      }
-
-      if (autoGenerateSRTOnRecordStop) {
-        await genSRTFile(extraDataPath, replaceExtName(recordHandle.savePath, '.srt'), srtShowSender)
       }
     }
 
@@ -236,8 +229,8 @@ export function getProviderAuthConfigs(): Record<string, Record<string, string>>
 
 // ass 看起来只有序列化和反序列化的库（如 ass-compiler），没有支持帮助排列弹幕的库，
 // 要自己实现，成本较高。所以先只简单实现个 srt 的，后面有需要的话再加个 ass 的版本。
-export async function genSRTFile(extraDataPath: string, srtPath: string, showSender = false): Promise<void> {
-  const recordExtraData = await readRecordExtraData(extraDataPath)
+export async function genSRTFile(videoPath: string, srtPath: string, showSender = false): Promise<void> {
+  const recordExtraData = await readRecordExtraData(videoPath)
 
   const parsedSRT = parseSync('')
 

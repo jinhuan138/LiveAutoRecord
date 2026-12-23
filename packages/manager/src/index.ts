@@ -36,7 +36,6 @@ export function defaultToJSON<E extends AnyObject>(
         'remarks',
         'disableAutoCheck',
         'disableProvideCommentsWhenRecording',
-        'autoGenerateSRTOnRecordStop',
         'autoBurnDanmakuOnRecordStop',
         'quality',
         'streamPriorities',

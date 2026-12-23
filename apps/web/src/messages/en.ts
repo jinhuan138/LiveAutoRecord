@@ -47,7 +47,6 @@ export default {
     disable_auto_check: 'Disable automatic recording',
     record_danmaku: 'Record live chat',
     record_danmaku_hint: 'Applies to this room starting with the next recording',
-    auto_generate_srt: 'Auto generate SRT subtitle file when recording ends',
     auto_burn_danmaku:
       'Auto burn danmaku into a new video when recording ends (saved as xxx.弹幕版.mp4, original video kept)',
     refresh: 'Refresh',

@@ -291,10 +291,8 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
 
   // ⑤ 准备保存路径
   const savePath = getSavePath({ owner, title })
-  const extraDataSavePath = replaceExtName(savePath, '.json')
   const recordSavePath = savePath
   try {
-    ensureFolderExist(extraDataSavePath)
     ensureFolderExist(recordSavePath)
   } catch (err) {
     this.state = 'idle'
@@ -302,7 +300,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   }
 
   // ⑥ 创建录制元数据控制器
-  const extraDataController = createRecordExtraDataController(extraDataSavePath)
+  const extraDataController = createRecordExtraDataController(recordSavePath)
   extraDataController.setMeta({ title })
 
   // ⑦ 启动弹幕收集（可选）
@@ -391,7 +389,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
     danmakuClient?.close()
 
     extraDataController.setMeta({ recordStopTimestamp: Date.now() })
-    extraDataController.flush()
+    await extraDataController.finalize()
 
     this.usedStream = undefined
     this.usedSource = undefined

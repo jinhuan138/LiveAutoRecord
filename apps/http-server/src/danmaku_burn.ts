@@ -125,7 +125,7 @@ export function cancelDanmakuBurn(recordId: string): DanmakuBurnTask | undefined
 /** 生成与录像同名的 .ass 文件，返回文件名 */
 export async function generateRecordASS(savePath: string): Promise<string> {
   const { danmakuStyle } = await getServerOpts().getSettings()
-  const extraData = await readRecordExtraData(replaceExtName(savePath, '.json'))
+  const extraData = await readRecordExtraData(savePath)
   const videoInfo = await probeVideo(savePath).catch(() => ({ width: undefined, height: undefined }))
   const ass = generateDanmakuASS(extraData, {
     videoWidth: videoInfo.width,
@@ -165,7 +165,7 @@ async function runTask(ctx: TaskContext): Promise<void> {
     }
 
     const { danmakuBurnEncoder, danmakuStyle } = await getSettings()
-    const extraData = await readRecordExtraData(replaceExtName(savePath, '.json'))
+    const extraData = await readRecordExtraData(savePath)
 
     let lastNotifyTime = 0
     const result = await burnDanmaku({

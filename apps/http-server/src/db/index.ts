@@ -51,13 +51,10 @@ export async function initDB(serverOpts: ServerOpts) {
     db.data.nextRecorderId = 1
   }
 
-  const legacyRecorders = db.data.recorders.filter(
-    (recorder) => recorder.autoGenerateSRTOnRecordStop == null || recorder.autoBurnDanmakuOnRecordStop == null,
-  )
+  const legacyRecorders = db.data.recorders.filter((recorder) => recorder.autoBurnDanmakuOnRecordStop == null)
   if (legacyRecorders.length > 0) {
     const settings = await serverOpts.getSettings()
     for (const recorder of legacyRecorders) {
-      recorder.autoGenerateSRTOnRecordStop ??= settings.autoGenerateSRTOnRecordStop === true
       recorder.autoBurnDanmakuOnRecordStop ??= settings.autoBurnDanmakuOnRecordStop === true
     }
     ensureFileFolderExists(dbPath)

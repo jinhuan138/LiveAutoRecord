@@ -5,11 +5,11 @@ import { ServerOpts } from '../types'
 import { scheduleBroadcastMessage } from './event'
 import { asyncRouteHandler } from './utils'
 
-function splitLegacyDanmakuSettings(settings: Settings) {
-  const { autoGenerateSRTOnRecordStop, autoBurnDanmakuOnRecordStop, ...globalSettings } = settings
+function splitLegacyDanmakuSettings(settings: Settings & { autoGenerateSRTOnRecordStop?: boolean }) {
+  const { autoGenerateSRTOnRecordStop: _removedAutoSRT, autoBurnDanmakuOnRecordStop, ...globalSettings } = settings
   return {
     globalSettings,
-    legacyDanmakuSettings: { autoGenerateSRTOnRecordStop, autoBurnDanmakuOnRecordStop },
+    legacyDanmakuSettings: { autoBurnDanmakuOnRecordStop },
   }
 }
 

@@ -8,11 +8,9 @@ import { asyncRouteHandler, createPagedResultGetter, getNumberFromQuery, recorde
 const router = Router()
 
 function hasValidDanmakuSettings(args: API.addRecorder.Args | API.updateRecorder.Args): boolean {
-  return [
-    args.disableProvideCommentsWhenRecording,
-    args.autoGenerateSRTOnRecordStop,
-    args.autoBurnDanmakuOnRecordStop,
-  ].every((value) => value === undefined || typeof value === 'boolean')
+  return [args.disableProvideCommentsWhenRecording, args.autoBurnDanmakuOnRecordStop].every(
+    (value) => value === undefined || typeof value === 'boolean',
+  )
 }
 
 // API 的实际实现，这里负责实现对外暴露的接口，并假设 Args 都已经由上一层解析好了
@@ -113,7 +111,6 @@ router
       'remarks',
       'disableAutoCheck',
       'disableProvideCommentsWhenRecording',
-      'autoGenerateSRTOnRecordStop',
       'autoBurnDanmakuOnRecordStop',
       'quality',
       'streamPriorities',
@@ -149,7 +146,6 @@ router
       'remarks',
       'disableAutoCheck',
       'disableProvideCommentsWhenRecording',
-      'autoGenerateSRTOnRecordStop',
       'autoBurnDanmakuOnRecordStop',
       'quality',
       'streamPriorities',

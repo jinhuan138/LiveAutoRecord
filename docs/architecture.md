@@ -418,7 +418,6 @@ interface Settings {
   noticeOnRecordStart: boolean // 录制开始时系统通知
   noticeFormat?: string // 通知格式
   debugMode?: boolean // 调试模式（写 FFmpeg 日志文件）
-  autoGenerateSRTOnRecordStop?: boolean // 录制结束后自动生成 SRT 字幕
   autoRemoveRecordWhenTinySize?: boolean // 自动删除空录制文件
   locale?: string // 语言
   sortMode?: string // 排序模式

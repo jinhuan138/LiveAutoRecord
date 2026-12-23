@@ -14,7 +14,7 @@ import {
   GiveGift,
 } from '@autorecord/manager'
 import { getInfo, getStream } from './stream'
-import { assert, ensureFolderExist, replaceExtName, singleton } from './utils'
+import { assert, ensureFolderExist, singleton } from './utils'
 import { createDYClient } from './dy_client'
 import { giftMap } from './gift_map'
 import { requester } from './requester'
@@ -86,11 +86,8 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   // TODO: emit update event
 
   const savePath = getSavePath({ owner, title })
-  const extraDataSavePath = replaceExtName(savePath, '.json')
   const recordSavePath = savePath
   try {
-    // TODO: 这个 ensure 或许应该放在 createRecordExtraDataController 里实现？
-    ensureFolderExist(extraDataSavePath)
     ensureFolderExist(recordSavePath)
   } catch (err) {
     this.state = 'idle'
@@ -98,7 +95,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   }
 
   // TODO: 之后可能要结合 disableRecordMeta 之类的来确认是否要创建文件。
-  const extraDataController = createRecordExtraDataController(extraDataSavePath)
+  const extraDataController = createRecordExtraDataController(recordSavePath)
   extraDataController.setMeta({ title })
 
   const client = createDYClient(Number(this.channelId), {
@@ -212,7 +209,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
       this.emit('DebugLog', { type: 'common', text: String(err) })
     }
     extraDataController.setMeta({ recordStopTimestamp: Date.now() })
-    await extraDataController.flush().catch((error) => {
+    await extraDataController.finalize().catch((error) => {
       this.emit('DebugLog', { type: 'danmaku', text: `Failed to write recording metadata: ${String(error)}` })
     })
 

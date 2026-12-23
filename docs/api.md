@@ -268,16 +268,16 @@ GET /api/records
 
 **Query 参数：**
 
-| 参数         | 类型   | 必填 | 说明                |
-| ------------ | ------ | ---- | ------------------- |
-| `page`       | number | 否   | 页码，默认 1        |
-| `pageSize`   | number | 否   | 每页条目数，默认 10 |
-| `recorderId` | string | 否   | 按录制器 ID 过滤    |
-| `sortBy` | string | 否 | 排序字段，可选 `startTimestamp`、`stopTimestamp`、`totalTime`、`stopReason` |
-| `sortOrder` | string | 否 | `asc` 或 `desc`，指定排序字段时默认 `asc` |
-| `search` | string | 否 | 搜索路径、停止原因、时间和时长 |
-| `timeZone` | string | 否 | 搜索时间使用的 IANA 时区，默认使用服务端时区 |
-| `locale` | string | 否 | 搜索时长使用的语言，可选 `zh`、`en`、`ru` |
+| 参数         | 类型   | 必填 | 说明                                                                        |
+| ------------ | ------ | ---- | --------------------------------------------------------------------------- |
+| `page`       | number | 否   | 页码，默认 1                                                                |
+| `pageSize`   | number | 否   | 每页条目数，默认 10                                                         |
+| `recorderId` | string | 否   | 按录制器 ID 过滤                                                            |
+| `sortBy`     | string | 否   | 排序字段，可选 `startTimestamp`、`stopTimestamp`、`totalTime`、`stopReason` |
+| `sortOrder`  | string | 否   | `asc` 或 `desc`，指定排序字段时默认 `asc`                                   |
+| `search`     | string | 否   | 搜索路径、停止原因、时间和时长                                              |
+| `timeZone`   | string | 否   | 搜索时间使用的 IANA 时区，默认使用服务端时区                                |
+| `locale`     | string | 否   | 搜索时长使用的语言，可选 `zh`、`en`、`ru`                                   |
 
 **响应示例：**
 
@@ -349,7 +349,7 @@ GET /api/records/:id/video
 GET /api/records/:id/extra_data
 ```
 
-返回录制过程中收集的弹幕、礼物等附加数据。新录制分批追加到与视频同名的 `.jsonl` 文件，已有的 `.json` 文件可以继续读取。两种文件通过该接口返回相同的数据结构。
+返回录制过程中收集的弹幕、礼物等附加数据。录制时分批写入工作文件，录制结束后保存为视频旁边的 `<录像文件名>.弹幕.json`。
 
 **路径参数：**
 
@@ -703,7 +703,6 @@ GET /api/settings
     "noticeOnRecordStart": true,
     "noticeFormat": "",
     "debugMode": false,
-    "autoGenerateSRTOnRecordStop": false,
     "autoRemoveRecordWhenTinySize": false,
     "locale": "zh",
     "sortMode": "default"
@@ -727,7 +726,6 @@ PUT /api/settings
 | `noticeOnRecordStart`          | boolean | 是   | 录制开始时发送通知                     |
 | `noticeFormat`                 | string  | 否   | 通知消息格式模板                       |
 | `debugMode`                    | boolean | 否   | 是否启用调试模式（输出 FFmpeg 日志等） |
-| `autoGenerateSRTOnRecordStop`  | boolean | 否   | 录制停止后自动生成 SRT 字幕            |
 | `autoRemoveRecordWhenTinySize` | boolean | 否   | 录制停止后自动删除大小为 0 的文件      |
 | `autoBurnDanmakuOnRecordStop`  | boolean | 否   | 录制停止后自动压制弹幕版视频           |
 | `danmakuBurnEncoder`           | string  | 否   | 压制编码器，见下表，默认 `libx264`     |
@@ -755,7 +753,6 @@ PUT /api/settings
   "notExitOnAllWindowsClosed": true,
   "noticeOnRecordStart": true,
   "debugMode": true,
-  "autoGenerateSRTOnRecordStop": true,
   "autoRemoveRecordWhenTinySize": true,
   "locale": "zh"
 }
@@ -1265,7 +1262,6 @@ interface Settings {
   noticeOnRecordStart: boolean // 录制开始时发送通知
   noticeFormat?: string // 通知消息格式模板
   debugMode?: boolean // 调试模式
-  autoGenerateSRTOnRecordStop?: boolean // 录制停止后自动生成 SRT
   autoRemoveRecordWhenTinySize?: boolean // 自动删除空文件录制记录
   locale?: string // 界面语言
   sortMode?: string // 排序方式

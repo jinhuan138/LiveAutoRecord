@@ -78,12 +78,6 @@
           persistent-hint
         />
         <v-checkbox
-          v-model="recorder.autoGenerateSRTOnRecordStop"
-          :label="$t('recorder.auto_generate_srt')"
-          :disabled="!recordDanmaku"
-          hide-details
-        />
-        <v-checkbox
           v-model="recorder.autoBurnDanmakuOnRecordStop"
           :label="$t('recorder.auto_burn_danmaku')"
           :disabled="!recordDanmaku"

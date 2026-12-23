@@ -14,7 +14,6 @@ export interface RecorderCreateOpts<E extends AnyObject = UnknownObject> {
   disableAutoCheck?: boolean
   // 用于性能优化的选项，为 true 时禁用弹幕录制
   disableProvideCommentsWhenRecording?: boolean
-  autoGenerateSRTOnRecordStop?: boolean
   autoBurnDanmakuOnRecordStop?: boolean
   // 该项为用户配置，交给 recorder 作为决定使用哪个视频流的依据
   quality: Quality

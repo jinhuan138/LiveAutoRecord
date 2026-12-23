@@ -47,7 +47,6 @@ export default {
     disable_auto_check: '禁用自动录制',
     record_danmaku: '录制弹幕',
     record_danmaku_hint: '仅适用于本直播间，从下一次录制开始生效',
-    auto_generate_srt: '录制结束时自动生成 SRT 字幕文件',
     auto_burn_danmaku: '录制结束时自动压制弹幕版视频（另存为 xxx.弹幕版.mp4，原视频保留）',
     refresh: '刷新',
     stop: '终止',
