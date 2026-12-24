@@ -1,18 +1,21 @@
 <template>
-  <v-card class="flex flex-col overflow-visible">
-    <v-badge :model-value="recorder.state === 'recording'" color="green" bordered location="left top">
-      <v-card-title class="flex items-center">
-        {{ recorder.remarks || `${$t(`platform_name.${recorder.providerId}`)} ${recorder.channelId}` }}
-      </v-card-title>
-    </v-badge>
+  <el-card class="flex flex-col overflow-visible">
+    <template #header>
+      <div class="flex items-center gap-2">
+        <span v-if="recorder.state === 'recording'" class="recording-dot" aria-hidden="true" />
+        <h2 class="section-title m-0 min-w-0 truncate">
+          {{ recorder.remarks || `${$t(`platform_name.${recorder.providerId}`)} ${recorder.channelId}` }}
+        </h2>
+      </div>
+    </template>
 
-    <v-card-text class="pt-0 grid grid-cols-[auto_1fr] items-center gap-x-1 flex-grow">
+    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 flex-grow text-sm">
       <span>{{ $t('recorder.platform') }}:</span>
       <span>{{ $t(`platform_name.${recorder.providerId}`) }}</span>
 
       <span>{{ $t('recorder.channel') }}:</span>
       <div>
-        <a :href="recorder.channelURL" target="_blank" class="hover:underline">
+        <a :href="recorder.channelURL" target="_blank" class="text-primary break-all hover:underline">
           {{ recorder.channelId }}
         </a>
       </div>
@@ -22,88 +25,87 @@
 
       <span>{{ $t('recorder.state') }}:</span>
       <div>
-        <v-tooltip :text="$t('recorder.ffmpeg_args_tip')" :disabled="!ffmpegArgsDialogAvailable">
-          <template v-slot:activator="{ props }">
-            <span
-              :class="normalizeClass([ffmpegArgsDialogAvailable && 'hover:underline cursor-pointer'])"
-              @click="ffmpegArgsDialogAvailable && (ffmpegArgsDialogVisible = true)"
-              v-bind="props"
-            >
-              {{ stateText }}
-            </span>
-          </template>
-        </v-tooltip>
+        <el-tooltip v-if="ffmpegArgsDialogAvailable" :content="$t('recorder.ffmpeg_args_tip')">
+          <el-button type="primary" link @click="ffmpegArgsDialogVisible = true">
+            {{ stateText }}
+          </el-button>
+        </el-tooltip>
+        <span v-else>{{ stateText }}</span>
 
-        <v-dialog v-model="ffmpegArgsDialogVisible" scrollable>
-          <v-card location="center">
-            <v-card-title>{{ $t('recorder.ffmpeg_args') }}</v-card-title>
-            <v-card-text class="h-48">
-              {{ recorder.recordHandle?.ffmpegArgs?.join(' ') }}
-            </v-card-text>
-          </v-card>
-        </v-dialog>
+        <el-dialog
+          v-model="ffmpegArgsDialogVisible"
+          :title="$t('recorder.ffmpeg_args')"
+          width="min(680px, 92vw)"
+          append-to-body
+        >
+          <pre class="max-h-64 overflow-auto whitespace-pre-wrap break-all">{{
+            recorder.recordHandle?.ffmpegArgs?.join(' ')
+          }}</pre>
+        </el-dialog>
       </div>
 
       <span :title="$t('recorder.disable_auto_check')">{{ $t('recorder.disable') }}:</span>
-      <v-switch
-        class="small-switch"
-        color="#880000"
-        hide-details
-        inset
-        v-model="recorder.disableAutoCheck"
+      <el-switch
+        :model-value="recorder.disableAutoCheck ?? false"
+        :aria-label="$t('recorder.disable_auto_check')"
         :loading="requestingDisableAutoCheck"
+        @change="setDisableAutoCheck($event === true)"
       />
-    </v-card-text>
+    </div>
 
-    <v-card-actions class="border-t flex-wrap justify-end">
-      <v-btn v-if="recorder.state === 'idle'" @click="startRecord" :loading="requestingRecord" size="small">
+    <div class="card-actions border-t flex-wrap justify-end">
+      <el-button v-if="recorder.state === 'idle'" @click="startRecord" :loading="requestingRecord" size="small">
         {{ $t('recorder.refresh') }}
-      </v-btn>
-      <v-btn
+      </el-button>
+      <el-button
         v-else
+        type="warning"
         @click="stopRecord"
         :loading="requestingRecord"
         :disabled="recorder.state === 'stopping-record'"
         size="small"
       >
         {{ $t('recorder.stop') }}
-      </v-btn>
+      </el-button>
 
       <router-link :to="{ name: RouteNames.RecorderRecords, params: { id: recorder.id } }" tabindex="-1">
-        <v-btn size="small">
+        <el-button size="small">
           {{ $t('recorder.history') }}
-        </v-btn>
+        </el-button>
       </router-link>
 
       <router-link :to="{ name: RouteNames.RecorderEdit, params: { id: recorder.id } }" tabindex="-1">
-        <v-btn size="small">
+        <el-button size="small">
           {{ $t('common.settings') }}
-        </v-btn>
+        </el-button>
       </router-link>
-      <v-btn size="small" color="error" @click="showDeleteDialog">
+      <el-button size="small" type="danger" @click="showDeleteDialog">
         {{ $t('common.delete') }}
-      </v-btn>
-    </v-card-actions>
+      </el-button>
+    </div>
 
-    <v-dialog v-model="deleteDialogVisible" :persistent="deleting" max-width="440">
-      <v-card :title="$t('recorder.delete_title')">
-        <v-card-text>
-          {{ $t('recorder.delete_confirmation', { name: recorder.remarks || recorder.channelId }) }}
-          <v-alert v-if="deleteFailed" class="mt-3" type="error" :text="$t('recorder.delete_failed')" />
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn :disabled="deleting" @click="deleteDialogVisible = false">{{ $t('common.cancel') }}</v-btn>
-          <v-btn color="error" :loading="deleting" @click="removeRecorder">{{ $t('common.delete') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-  </v-card>
+    <el-dialog
+      v-model="deleteDialogVisible"
+      :title="$t('recorder.delete_title')"
+      width="min(440px, 92vw)"
+      :close-on-click-modal="!deleting"
+      :close-on-press-escape="!deleting"
+      :show-close="!deleting"
+      append-to-body
+    >
+      {{ $t('recorder.delete_confirmation', { name: recorder.remarks || recorder.channelId }) }}
+      <el-alert v-if="deleteFailed" class="mt-3" type="error" :title="$t('recorder.delete_failed')" :closable="false" />
+      <template #footer>
+        <el-button :disabled="deleting" @click="deleteDialogVisible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button type="danger" :loading="deleting" @click="removeRecorder">{{ $t('common.delete') }}</el-button>
+      </template>
+    </el-dialog>
+  </el-card>
 </template>
 
 <script setup lang="ts">
 import type { ClientRecorder } from '@autorecord/http-server'
-import { computed, normalizeClass, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { RouteNames } from '../../router'
 import { RecorderService } from '../../services/RecorderService'
 import { useI18n } from 'vue-i18n'
@@ -166,33 +168,11 @@ const setDisableAutoCheck = async (value: boolean) => {
   requestingDisableAutoCheck.value = true
   try {
     await RecorderService.updateRecorder({
-      ...recorder,
+      id: recorder.id,
       disableAutoCheck: value,
     })
   } finally {
     requestingDisableAutoCheck.value = false
   }
 }
-
-watch(
-  () => recorder.disableAutoCheck,
-  (newVal) => {
-    if (newVal == null) return
-    setDisableAutoCheck(newVal)
-  },
-)
 </script>
-
-<style scoped>
-.small-switch {
-  :deep(&.v-switch .v-selection-control) {
-    min-height: auto;
-  }
-
-  :deep(.v-selection-control__wrapper) {
-    height: auto;
-    transform: scale(0.5);
-    transform-origin: left;
-  }
-}
-</style>

@@ -1,33 +1,42 @@
 <template>
-  <div class="bg-[#F0F0F0] min-h-full">
-    <router-view />
+  <el-config-provider :locale="componentLocale">
+    <div class="app-shell min-h-screen">
+      <router-view />
 
-    <v-dialog v-model="dataRecoveryDialogVisible" max-width="640" persistent>
-      <v-card :title="$t('data_recovery.title')">
-        <v-card-text class="flex flex-col gap-4">
-          <v-alert
+      <el-dialog
+        v-model="dataRecoveryDialogVisible"
+        :title="$t('data_recovery.title')"
+        width="min(640px, 92vw)"
+        :close-on-click-modal="false"
+        :close-on-press-escape="false"
+        :show-close="false"
+      >
+        <div class="flex flex-col gap-4">
+          <el-alert
             v-for="(notice, idx) in dataRecoveryNotices"
             :key="idx"
             :type="notice.status === 'restored' ? 'warning' : 'error'"
-            variant="tonal"
+            :closable="false"
           >
             <div>{{ getNoticeText(notice) }}</div>
             <div v-if="notice.corruptedPath" class="mt-1 text-sm break-all">
               {{ $t('data_recovery.corrupted_kept', { path: notice.corruptedPath }) }}
             </div>
-          </v-alert>
-        </v-card-text>
-        <template v-slot:actions>
-          <v-spacer></v-spacer>
-          <v-btn @click="confirmDataRecoveryNotices">{{ $t('common.confirm') }}</v-btn>
+          </el-alert>
+        </div>
+        <template #footer>
+          <el-button type="primary" @click="confirmDataRecoveryNotices">{{ $t('common.confirm') }}</el-button>
         </template>
-      </v-card>
-    </v-dialog>
-  </div>
+      </el-dialog>
+    </div>
+  </el-config-provider>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import en from 'element-plus/es/locale/lang/en'
+import ru from 'element-plus/es/locale/lang/ru'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { useI18n } from 'vue-i18n'
 import type { API } from '@autorecord/http-server'
 import { ClientService } from './services/ClientService'
@@ -36,7 +45,9 @@ import { useDateFNS } from './i18n'
 
 type DataRecoveryNotice = API.getDataRecoveryNotices.Resp[number]
 
-const { t } = useI18n()
+const { locale, t } = useI18n()
+const locales = { en, ru, zh: zhCn }
+const componentLocale = computed(() => locales[locale.value.split('-')[0] as keyof typeof locales] ?? en)
 const { format } = useDateFNS()
 
 const dataRecoveryNotices = ref<DataRecoveryNotice[]>([])

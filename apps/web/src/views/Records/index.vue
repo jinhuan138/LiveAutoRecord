@@ -1,170 +1,175 @@
 <template>
-  <v-card class="m-4" flat>
-    <v-card-title class="my-2 flex items-center justify-between gap-4">
+  <el-card class="m-4">
+    <h2 class="section-title my-2 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center">
-        <v-icon icon="mdi-arrow-left" size="24" class="mr-2" @click="$router.back" />
+        <el-button text class="mr-2" :aria-label="$t('common.cancel')" @click="$router.back">
+          <i class="mdi mdi-arrow-left" aria-hidden="true" />
+        </el-button>
         <span>{{ $t('records.record_history') }}</span>
-        <v-btn class="ml-4" size="small" variant="tonal" @click="clearInvalidWarnVisible = true">
+        <el-button class="ml-4" size="small" type="primary" plain @click="clearInvalidWarnVisible = true">
           {{ $t('records.clean_invalid_record') }}
-        </v-btn>
+        </el-button>
 
-        <v-dialog v-model="clearInvalidWarnVisible">
-          <v-card :title="$t('records.note')" :text="$t('records.clean_invalid_record_tip')">
-            <template v-slot:actions>
-              <v-spacer></v-spacer>
-
-              <v-btn v-if="!requestingClearInvalid" @click="clearInvalidWarnVisible = false">
-                {{ $t('common.cancel') }}
-              </v-btn>
-              <v-btn @click="clearInvalid" :loading="requestingClearInvalid">{{ $t('common.confirm') }}</v-btn>
-            </template>
-          </v-card>
-        </v-dialog>
+        <el-dialog
+          v-model="clearInvalidWarnVisible"
+          :title="$t('records.note')"
+          width="min(480px, 92vw)"
+          :close-on-click-modal="!requestingClearInvalid"
+          :close-on-press-escape="!requestingClearInvalid"
+          :show-close="!requestingClearInvalid"
+          append-to-body
+        >
+          {{ $t('records.clean_invalid_record_tip') }}
+          <template #footer>
+            <el-button :disabled="requestingClearInvalid" @click="clearInvalidWarnVisible = false">
+              {{ $t('common.cancel') }}
+            </el-button>
+            <el-button type="danger" :loading="requestingClearInvalid" @click="clearInvalid">
+              {{ $t('common.confirm') }}
+            </el-button>
+          </template>
+        </el-dialog>
       </div>
 
-      <v-text-field
-        class="w-96 flex-none"
+      <el-input
+        class="max-w-96"
         v-model="search"
-        :label="$t('records.search')"
-        prepend-inner-icon="mdi-magnify"
-        variant="outlined"
-        hide-details
-        density="compact"
+        :aria-label="$t('records.search')"
+        :placeholder="$t('records.search')"
       />
-    </v-card-title>
+    </h2>
 
-    <v-alert
+    <el-alert
       v-if="alert"
       class="m-4"
       :type="alert.type"
-      :text="alert.text"
+      :title="alert.text"
       closable
-      @click:close="alert = false"
-    ></v-alert>
+      @close="alert = false"
+    ></el-alert>
 
-    <v-data-table-server
-      item-key="id"
-      v-model:page="page"
-      v-model:items-per-page="pageSize"
-      v-model:sort-by="sortBy"
-      :items-per-page-options="[10, 25, 50, 100]"
-      :items-length="total"
-      :loading="loading"
-      must-sort
-      :items="records"
-      :headers="[
-        {
-          title: $t('records.field_start_time'),
-          key: 'startTimestamp',
-          value: (record: ClientRecord) => format(record.startTimestamp, 'yyyy/MM/dd HH:mm:ss'),
-          sortable: true,
-          width: $i18n.locale.startsWith('zh') ? 160 : 200,
-        },
-        {
-          title: $t('records.field_end_time'),
-          key: 'stopTimestamp',
-          value: (record: ClientRecord) =>
-            record.stopTimestamp ? format(record.stopTimestamp, 'yyyy/MM/dd HH:mm:ss') : '/',
-          sortable: true,
-          width: $i18n.locale.startsWith('zh') ? 160 : 200,
-        },
-        {
-          title: $t('records.field_duration'),
-          key: 'totalTime',
-          value: (record: ClientRecord) => (record.stopTimestamp ? formatInterval(record) : '/'),
-          sortable: true,
-          width: 144,
-        },
-        {
-          title: $t('records.field_stop_reason'),
-          key: 'stopReason',
-          value: (record: ClientRecord) => record.stopReason ?? '/',
-          sortable: true,
-          width: 140,
-        },
-        {
-          title: $t('records.field_path'),
-          value: 'savePath',
-          sortable: false,
-        },
-        {
-          title: $t('records.field_action'),
-          key: 'actions',
-          value: (record: ClientRecord) => record,
-          sortable: false,
-          width: $i18n.locale.startsWith('zh') ? 420 : 560,
-        },
-      ]"
+    <el-table
+      v-loading="loading"
+      :data="records"
+      row-key="id"
+      stripe
+      :default-sort="{ prop: 'startTimestamp', order: 'descending' }"
+      @sort-change="onSortChange"
     >
-      <template v-slot:header.actions="{ column }">
-        <span class="pl-3">{{ column.title }}</span>
-      </template>
-
-      <template v-slot:item.savePath="{ item: record }">
-        <button
-          v-if="canOpenRecordDirectory && record.savePath"
-          type="button"
-          class="text-primary text-left break-words underline"
-          :title="$t('records.open_directory')"
-          @click="openRecordDirectory(record.id)"
-        >
-          {{ record.savePath }}
-        </button>
-        <span v-else>{{ record.savePath }}</span>
-      </template>
-
-      <template v-slot:item.actions="{ value: record }">
-        <div class="flex gap-0">
-          <component
-            :is="!record.isFileExists ? 'span' : 'router-link'"
-            :to="{ name: RouteNames.Player, query: { id: record.id } }"
-            target="_blank"
-            tabindex="-1"
-            :title="!record.isFileExists ? $t('records.file_not_exists') : ''"
+      <el-table-column
+        prop="startTimestamp"
+        :label="$t('records.field_start_time')"
+        sortable="custom"
+        :sort-orders="sortOrders"
+        :width="$i18n.locale.startsWith('zh') ? 160 : 200"
+      >
+        <template #default="{ row }">{{ format(row.startTimestamp, 'yyyy/MM/dd HH:mm:ss') }}</template>
+      </el-table-column>
+      <el-table-column
+        prop="stopTimestamp"
+        :label="$t('records.field_end_time')"
+        sortable="custom"
+        :sort-orders="sortOrders"
+        :width="$i18n.locale.startsWith('zh') ? 160 : 200"
+      >
+        <template #default="{ row }">{{
+          row.stopTimestamp ? format(row.stopTimestamp, 'yyyy/MM/dd HH:mm:ss') : '/'
+        }}</template>
+      </el-table-column>
+      <el-table-column
+        prop="totalTime"
+        :label="$t('records.field_duration')"
+        sortable="custom"
+        :sort-orders="sortOrders"
+        width="144"
+      >
+        <template #default="{ row }">{{ row.stopTimestamp ? formatInterval(row) : '/' }}</template>
+      </el-table-column>
+      <el-table-column
+        prop="stopReason"
+        :label="$t('records.field_stop_reason')"
+        sortable="custom"
+        :sort-orders="sortOrders"
+        width="140"
+      >
+        <template #default="{ row }">{{ row.stopReason ?? '/' }}</template>
+      </el-table-column>
+      <el-table-column prop="savePath" :label="$t('records.field_path')" min-width="220">
+        <template #default="{ row: record }">
+          <button
+            v-if="canOpenRecordDirectory && record.savePath"
+            type="button"
+            class="text-primary text-left break-words underline"
+            :title="$t('records.open_directory')"
+            @click="openRecordDirectory(record.id)"
           >
-            <v-btn size="small" variant="text" :disabled="!record.isFileExists">{{ $t('records.play') }}</v-btn>
-          </component>
-
-          <span :title="!record.isFileExists ? $t('records.file_not_exists') : ''">
-            <v-btn
-              @click="genSRT(record)"
-              size="small"
-              variant="text"
-              :loading="record.generatingSRT"
-              :disabled="!record.isFileExists"
+            {{ record.savePath }}
+          </button>
+          <span v-else>{{ record.savePath }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column :label="$t('records.field_action')" :width="$i18n.locale.startsWith('zh') ? 420 : 560">
+        <template #default="{ row: record }">
+          <div class="flex flex-wrap items-center gap-1">
+            <component
+              :is="!record.isFileExists ? 'span' : 'router-link'"
+              :to="{ name: RouteNames.Player, query: { id: record.id } }"
+              target="_blank"
+              tabindex="-1"
+              :title="!record.isFileExists ? $t('records.file_not_exists') : ''"
             >
-              {{ $t('records.generate_srt') }}
-            </v-btn>
-          </span>
+              <el-button size="small" text :disabled="!record.isFileExists">{{ $t('records.play') }}</el-button>
+            </component>
 
-          <v-btn @click="genASS(record)" size="small" variant="text" :loading="record.generatingASS">
-            {{ $t('records.generate_ass') }}
-          </v-btn>
+            <span :title="!record.isFileExists ? $t('records.file_not_exists') : ''">
+              <el-button
+                @click="genSRT(record)"
+                size="small"
+                text
+                :loading="record.generatingSRT"
+                :disabled="!record.isFileExists"
+              >
+                {{ $t('records.generate_srt') }}
+              </el-button>
+            </span>
 
-          <v-btn
-            v-if="isBurning(record)"
-            @click="cancelBurn(record)"
-            size="small"
-            variant="text"
-            color="primary"
-            :title="$t('records.burn_cancel')"
-            append-icon="mdi-close"
-          >
-            {{
-              burnTasks[record.id]?.status === 'queued'
-                ? $t('records.burn_queued')
-                : $t('records.burn_running', { progress: Math.floor((burnTasks[record.id]?.progress ?? 0) * 100) })
-            }}
-          </v-btn>
-          <span v-else :title="!record.isFileExists ? $t('records.file_not_exists') : ''">
-            <v-btn @click="startBurn(record)" size="small" variant="text" :disabled="!record.isFileExists">
-              {{ $t('records.burn_danmaku') }}
-            </v-btn>
-          </span>
-        </div>
-      </template>
-    </v-data-table-server>
-  </v-card>
+            <el-button @click="genASS(record)" size="small" text :loading="record.generatingASS">
+              {{ $t('records.generate_ass') }}
+            </el-button>
+
+            <el-button
+              v-if="isBurning(record)"
+              @click="cancelBurn(record)"
+              size="small"
+              text
+              type="primary"
+              :title="$t('records.burn_cancel')"
+            >
+              {{
+                burnTasks[record.id]?.status === 'queued'
+                  ? $t('records.burn_queued')
+                  : $t('records.burn_running', { progress: Math.floor((burnTasks[record.id]?.progress ?? 0) * 100) })
+              }}
+            </el-button>
+            <span v-else :title="!record.isFileExists ? $t('records.file_not_exists') : ''">
+              <el-button @click="startBurn(record)" size="small" text :disabled="!record.isFileExists">
+                {{ $t('records.burn_danmaku') }}
+              </el-button>
+            </span>
+          </div>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div class="records-pagination">
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        :page-sizes="[10, 25, 50, 100]"
+        :total="total"
+        layout="total, sizes, prev, pager, next"
+      />
+    </div>
+  </el-card>
 </template>
 
 <script setup lang="ts">
@@ -199,6 +204,15 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(25)
 const sortBy = ref<RecordSort[]>([{ key: 'startTimestamp', order: 'desc' }])
+const sortOrders: ('ascending' | 'descending')[] = ['ascending', 'descending']
+
+function onSortChange({ prop, order }: { prop: RecordSort['key']; order: 'ascending' | 'descending' }) {
+  const nextOrder: RecordSort['order'] = order === 'ascending' ? 'asc' : 'desc'
+  if (sortBy.value[0].key === prop && sortBy.value[0].order === nextOrder) return
+  page.value = 1
+  sortBy.value = [{ key: prop, order: nextOrder }]
+}
+
 const loading = ref(true)
 const clearInvalidWarnVisible = ref(false)
 const requestingClearInvalid = ref(false)

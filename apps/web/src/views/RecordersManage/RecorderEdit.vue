@@ -1,99 +1,85 @@
 <template>
-  <v-card class="mx-auto my-4 max-w-xl">
-    <v-card-title>
+  <el-card class="mx-auto my-4 max-w-xl">
+    <h2 class="section-title">
       <template v-if="isCreating">{{ $t('edit.create_title') }}</template>
       <template v-else>{{ $t('edit.edit_title') }} {{ recorderId }}</template>
-    </v-card-title>
+    </h2>
 
-    <v-card-item>
+    <div>
       <div v-if="loading" class="text-center p-4">
-        <v-progress-circular indeterminate color="primary" />
+        <el-progress :percentage="100" :show-text="false" indeterminate />
       </div>
 
-      <v-form v-else>
-        <v-select
-          :label="$t('recorder.platform')"
-          v-model="recorder.providerId"
-          :items="providers"
-          :item-title="(item: ProviderInfo) => $t(`platform_name.${item.id}`)"
-          item-value="id"
-          required
-          :disabled="!isCreating"
-        />
+      <el-form v-else label-position="top" @submit.prevent>
+        <el-form-item :label="$t('recorder.platform')" required>
+          <el-select v-model="recorder.providerId" :disabled="!isCreating">
+            <el-option
+              v-for="item in providers"
+              :key="item.id"
+              :label="$t(`platform_name.${item.id}`)"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
 
-        <v-text-field
-          :label="$t('recorder.channel')"
-          class="mb-4"
-          :model-value="recorder.channelId"
-          @update:model-value="onChannelIdInputting"
-          @keydown.enter.prevent="onChannelIdInputEnd"
-          @blur="onChannelIdInputEnd"
-          required
-          :disabled="!isCreating || operating"
-          :loading="parsing"
-          persistent-hint
-          :hint="parseState ?? $t('edit.channel_input_hint')"
-        />
+        <el-form-item :label="$t('recorder.channel')" required>
+          <el-input
+            class="w-full"
+            :model-value="recorder.channelId"
+            @update:model-value="onChannelIdInputting"
+            @keydown.enter.prevent="onChannelIdInputEnd"
+            @blur="onChannelIdInputEnd"
+            :disabled="!isCreating || operating"
+            v-loading="parsing"
+          />
+          <p class="field-hint">{{ parseState ?? $t('edit.channel_input_hint') }}</p>
+        </el-form-item>
 
-        <v-text-field :label="$t('recorder.remarks')" v-model="recorder.remarks" />
+        <el-form-item :label="$t('recorder.remarks')">
+          <el-input v-model="recorder.remarks" />
+        </el-form-item>
 
-        <v-select
-          :label="$t('recorder.quality')"
-          class="mb-4"
-          v-model="recorder.quality"
-          :items="Qualities"
-          :item-title="(item: string) => $t(`quality.${item}`)"
-          :item-value="(item: string) => item"
-          required
-          persistent-hint
-          :hint="$t('edit.quality_input_hint')"
-        />
+        <el-form-item :label="$t('recorder.quality')" required>
+          <el-select class="w-full" v-model="recorder.quality">
+            <el-option v-for="item in Qualities" :key="item" :label="$t(`quality.${item}`)" :value="item" />
+          </el-select>
+          <p class="field-hint">{{ $t('edit.quality_input_hint') }}</p>
+        </el-form-item>
 
-        <v-select
-          :label="$t('recorder.stream_priority')"
-          class="mb-4"
-          multiple
-          v-model="recorder.streamPriorities"
-          :items="recorder.availableStreams"
-          clearable
-          persistent-hint
-          :hint="$t('edit.stream_priority_input_hint')"
-        />
+        <el-form-item :label="$t('recorder.stream_priority')">
+          <el-select class="w-full" multiple v-model="recorder.streamPriorities" clearable>
+            <el-option v-for="item in recorder.availableStreams" :key="item" :label="item" :value="item" />
+          </el-select>
+          <p class="field-hint">{{ $t('edit.stream_priority_input_hint') }}</p>
+        </el-form-item>
 
-        <v-select
-          :label="$t('recorder.source_priority')"
-          class="mb-4"
-          multiple
-          v-model="recorder.sourcePriorities"
-          :items="recorder.availableSources"
-          clearable
-          persistent-hint
-          :hint="$t('edit.source_priority_input_hint')"
-        />
+        <el-form-item :label="$t('recorder.source_priority')">
+          <el-select class="w-full" multiple v-model="recorder.sourcePriorities" clearable>
+            <el-option v-for="item in recorder.availableSources" :key="item" :label="item" :value="item" />
+          </el-select>
+          <p class="field-hint">{{ $t('edit.source_priority_input_hint') }}</p>
+        </el-form-item>
 
-        <v-checkbox
-          v-model="recordDanmaku"
-          :label="$t('recorder.record_danmaku')"
-          :hint="$t('recorder.record_danmaku_hint')"
-          persistent-hint
-        />
-        <v-checkbox
+        <el-form-item>
+          <el-checkbox v-model="recordDanmaku" :label="$t('recorder.record_danmaku')" />
+          <p class="field-hint">{{ $t('recorder.record_danmaku_hint') }}</p>
+        </el-form-item>
+        <el-checkbox
           v-model="recorder.autoBurnDanmakuOnRecordStop"
-          :label="$t('recorder.auto_burn_danmaku')"
           :disabled="!recordDanmaku"
-          hide-details
+          :label="$t('recorder.auto_burn_danmaku')"
         />
-        <v-checkbox :label="$t('recorder.disable_auto_check')" v-model="recorder.disableAutoCheck" />
-      </v-form>
-    </v-card-item>
+        <el-checkbox v-model="recorder.disableAutoCheck" :label="$t('recorder.disable_auto_check')" />
+      </el-form>
+    </div>
 
-    <v-card-actions class="border-t justify-end">
-      <v-btn @click="applyOrAddRecorder" :loading="operating || parsing" :disabled="operating">
+    <div class="card-actions border-t justify-end">
+      <el-button type="primary" @click="applyOrAddRecorder" :loading="operating || parsing" :disabled="operating">
         {{ parsing ? $t('edit.waiting_for_parsing') : isCreating ? $t('common.add') : $t('common.apply') }}
-      </v-btn>
-      <v-btn @click="$router.back" :disabled="operating">{{ $t('common.cancel') }}</v-btn>
-    </v-card-actions>
-  </v-card>
+      </el-button>
+      <el-button @click="$router.back" :disabled="operating">{{ $t('common.cancel') }}</el-button>
+    </div>
+  </el-card>
 </template>
 
 <script setup lang="ts">

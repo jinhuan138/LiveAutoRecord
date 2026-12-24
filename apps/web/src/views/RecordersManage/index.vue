@@ -1,47 +1,47 @@
 <template>
   <div class="relative">
     <div class="h-screen overflow-auto" :class="{ hidden: currentRouteParentIsRecordersManage }">
-      <div class="sticky left-0 top-0 p-4 shadow-sm flex bg-[#F0F0F0] z-[1]">
-        <div class="flex flex-auto gap-4">
-          <v-select
-            :label="$t('recorders.sort')"
+      <div class="sticky left-0 top-0 toolbar flex p-4 z-[2]">
+        <div class="flex flex-auto flex-wrap items-center gap-3">
+          <el-select
             class="basis-64 shrink-0 grow-0"
             v-model="sortMode"
-            :items="sortModes"
-            :item-title="(item: SortMode) => $t(item.name)"
-            :item-value="(item: SortMode) => item"
-            hide-details="auto"
-          />
+            :aria-label="$t('recorders.sort')"
+            :placeholder="$t('recorders.sort')"
+            value-key="id"
+          >
+            <el-option v-for="item in sortModes" :key="item.id" :label="$t(item.name)" :value="item" />
+          </el-select>
 
-          <v-text-field :label="$t('recorders.filter')" class="flex-auto" v-model="filterText" hide-details="auto" />
+          <el-input
+            class="flex-1 min-w-40"
+            v-model="filterText"
+            :aria-label="$t('recorders.filter')"
+            :placeholder="$t('recorders.filter')"
+          />
 
           <div class="flex gap-2 items-center">
             <router-link class="h-full" :to="{ name: RouteNames.NewRecorder }" tabindex="-1">
-              <v-btn class="!h-full" stacked prepend-icon="mdi-plus" :rounded="0" size="small">
+              <el-button type="primary">
                 {{ $t('recorders.add_channel') }}
-              </v-btn>
+              </el-button>
             </router-link>
             <router-link class="h-full" :to="{ name: RouteNames.Records }" tabindex="-1">
-              <v-btn class="!h-full" stacked prepend-icon="mdi-history" :rounded="0" size="small">
+              <el-button class="!h-full" size="small">
                 {{ $t('common.record_history') }}
-              </v-btn>
+              </el-button>
             </router-link>
             <router-link class="h-full" :to="{ name: RouteNames.RecordersSetting }" tabindex="-1">
-              <v-btn class="!h-full" stacked prepend-icon="mdi-cog" :rounded="0" size="small">
+              <el-button class="!h-full" size="small">
                 {{ $t('common.settings') }}
-              </v-btn>
+              </el-button>
             </router-link>
           </div>
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-4 p-4">
-        <RecorderCard
-          v-for="recorder in displayingRecorders"
-          :key="recorder.id"
-          :recorder="recorder"
-          :class="normalizeClass(['flex-shrink-0 flex-grow', locale.startsWith('zh') ? 'basis-60' : 'basis-80'])"
-        />
+      <div class="recorder-grid grid gap-4 p-4">
+        <RecorderCard v-for="recorder in displayingRecorders" :key="recorder.id" :recorder="recorder" />
       </div>
     </div>
 
@@ -57,7 +57,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, normalizeClass, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { ClientRecorder } from '@autorecord/http-server'
 import { RecorderService } from '../../services/RecorderService'
 import RecorderCard from './RecorderCard.vue'
@@ -67,7 +67,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { LARServerService } from '../../services/LARServerService'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const currentRouteParentIsRecordersManage = computed(
   () => route.matched.length >= 2 && route.matched[route.matched.length - 2].name === RouteNames.RecordersManage,

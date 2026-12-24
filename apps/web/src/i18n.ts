@@ -3,7 +3,6 @@ import { LARServerService } from './services/LARServerService'
 import zhMessages from './messages/zh'
 import ruMessages from './messages/ru'
 import enMessages from './messages/en'
-import { en as vuetifyEN, zhHans as vuetifyZHHans, ru as vuetifyRU } from 'vuetify/locale'
 import { enUS as dateEN, zhCN as dateZH, ru as dateRU } from 'date-fns/locale'
 import { format, formatDuration } from 'date-fns'
 
@@ -16,9 +15,9 @@ export const i18nOpts = {
   // 系统语言没匹配到的话大概率不是中文使用者，所以默认英文
   fallbackLocale: 'en',
   messages: {
-    zh: { $vuetify: vuetifyZHHans, ...zhMessages },
-    ru: { $vuetify: vuetifyRU, ...ruMessages },
-    en: { $vuetify: vuetifyEN, ...enMessages },
+    zh: zhMessages,
+    ru: ruMessages,
+    en: enMessages,
   },
 } as const
 

@@ -1,31 +1,37 @@
 <template>
-  <v-card class="mx-auto my-4 max-w-2xl">
-    <v-card-title class="flex gap-3 items-center">
+  <el-card class="mx-auto my-4 max-w-2xl">
+    <h2 class="section-title flex gap-3 items-center">
       {{ t('settings.global_recording_settings') }}
-      <v-btn v-if="isChanged" size="small" variant="tonal" @click="reset">
+      <el-button v-if="isChanged" size="small" type="primary" plain @click="reset">
         {{ t('common.reset') }}
-      </v-btn>
-    </v-card-title>
+      </el-button>
+    </h2>
 
-    <v-card-item>
+    <div>
       <div v-if="!manager" class="text-center p-4">
-        <v-progress-circular indeterminate color="primary" />
+        <el-progress :percentage="100" :show-text="false" indeterminate />
       </div>
 
-      <v-form v-else>
-        <v-text-field
-          :label="t('settings.save_path_rule')"
-          v-model="manager.savePathRule"
-          append-inner-icon="mdi-help-circle"
-          @click:append-inner="savePathRuleAlertVisible = !savePathRuleAlertVisible"
-          :append-icon="isClient ? 'mdi-folder-open' : undefined"
-          @click:append="selectSaveDirectory"
-          hide-details
-        />
-        <v-alert v-model="savePathRuleAlertVisible" closable>
-          <v-alert-title>{{ t('settings.spr_alert_title') }}</v-alert-title>
-          <p class="text-subtitle-1 m-2">{{ t('settings.spr_alert_subtitle') }}</p>
-          <v-table>
+      <el-form v-else label-position="top" @submit.prevent>
+        <el-form-item :label="t('settings.save_path_rule')">
+          <el-input v-model="manager.savePathRule">
+            <template #suffix>
+              <el-button
+                text
+                @click="savePathRuleAlertVisible = !savePathRuleAlertVisible"
+                :aria-label="t('settings.spr_alert_title')"
+                ><i class="mdi mdi-help-circle" aria-hidden="true"
+              /></el-button>
+              <el-button v-if="isClient" text @click="selectSaveDirectory" :aria-label="t('settings.save_path_rule')"
+                ><i class="mdi mdi-folder-open" aria-hidden="true"
+              /></el-button>
+            </template>
+          </el-input>
+        </el-form-item>
+        <el-alert v-if="savePathRuleAlertVisible" type="info" @close="savePathRuleAlertVisible = false">
+          <strong>{{ t('settings.spr_alert_title') }}</strong>
+          <p class="text-sm my-2">{{ t('settings.spr_alert_subtitle') }}</p>
+          <table class="settings-table">
             <thead>
               <tr>
                 <th class="text-left">{{ t('settings.filed_name') }}</th>
@@ -79,25 +85,25 @@
                 <td>{{ t('settings.field_sec_hint') }}</td>
               </tr>
             </tbody>
-          </v-table>
-        </v-alert>
+          </table>
+        </el-alert>
 
-        <v-checkbox
-          :label="t('settings.auto_remove_reserved_chars')"
+        <el-checkbox
           v-model="manager.autoRemoveSystemReservedChars"
-          hide-details
+          :label="t('settings.auto_remove_reserved_chars')"
         />
 
-        <v-btn
+        <el-button
           class="mb-3"
           size="small"
-          variant="tonal"
+          type="primary"
+          plain
           :disabled="!manager.savePathRule || previewingSavePath"
           :loading="previewingSavePath"
           @click="previewSavePath"
         >
           {{ t('settings.save_path_preview') }}
-        </v-btn>
+        </el-button>
         <div v-if="currentSavePathPreview" class="mb-3" role="status">
           <p v-if="currentSavePathPreview.path" class="break-all font-mono">{{ currentSavePathPreview.path }}</p>
           <p v-else class="text-error">
@@ -111,80 +117,67 @@
           </p>
         </div>
 
-        <v-text-field :label="t('settings.ffmpeg_output_args')" v-model="manager.ffmpegOutputArgs" />
+        <el-form-item :label="t('settings.ffmpeg_output_args')">
+          <el-input v-model="manager.ffmpegOutputArgs" />
+        </el-form-item>
 
-        <v-checkbox
-          :label="t('settings.auto_check_and_record')"
-          v-model="manager.autoCheckLiveStatusAndRecord"
-          hide-details
-        />
+        <el-checkbox v-model="manager.autoCheckLiveStatusAndRecord" :label="t('settings.auto_check_and_record')" />
 
-        <v-text-field
-          v-if="manager.autoCheckLiveStatusAndRecord"
-          :label="t('settings.check_interval')"
-          v-model="manager.autoCheckInterval"
-          type="number"
-        />
-      </v-form>
-    </v-card-item>
+        <el-form-item v-if="manager.autoCheckLiveStatusAndRecord" :label="t('settings.check_interval')">
+          <el-input-number v-model="manager.autoCheckInterval" />
+        </el-form-item>
+      </el-form>
+    </div>
 
-    <v-card-title>{{ t('settings.app_settings') }}</v-card-title>
+    <h2 class="section-title">{{ t('settings.app_settings') }}</h2>
 
-    <v-card-item>
+    <div>
       <div v-if="!settings" class="text-center p-4">
-        <v-progress-circular indeterminate color="primary" />
+        <el-progress :percentage="100" :show-text="false" indeterminate />
       </div>
 
-      <v-form v-else>
-        <v-select
-          label="语言 - Language"
-          class="mb-2"
-          v-model="innerLocale"
-          density="comfortable"
-          :items="[
-            { name: '简体中文', value: 'zh' },
-            { name: 'Русский язык', value: 'ru' },
-            { name: 'English', value: 'en' },
-          ]"
-          item-title="name"
-          item-value="value"
-          hide-details="auto"
-        />
+      <el-form v-else label-position="top" @submit.prevent>
+        <el-form-item label="语言 - Language">
+          <el-select class="mb-2" v-model="innerLocale">
+            <el-option
+              v-for="item in [
+                { name: '简体中文', value: 'zh' },
+                { name: 'Русский язык', value: 'ru' },
+                { name: 'English', value: 'en' },
+              ]"
+              :key="item.value"
+              :label="item.name"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
 
-        <v-checkbox
-          v-if="isClient"
-          :label="t('settings.close_to_tray')"
-          v-model="settings.notExitOnAllWindowsClosed"
-          hide-details
-        />
+        <el-form-item v-if="isClient">
+          <el-checkbox v-model="settings.notExitOnAllWindowsClosed" :label="t('settings.close_to_tray')" />
+        </el-form-item>
 
-        <v-checkbox
-          :label="t('settings.auto_remove_empty_record')"
-          v-model="settings.autoRemoveRecordWhenTinySize"
-          hide-details
-        />
+        <el-checkbox v-model="settings.autoRemoveRecordWhenTinySize" :label="t('settings.auto_remove_empty_record')" />
 
-        <v-checkbox :label="t('settings.srt_show_sender')" v-model="settings.srtShowSender" hide-details />
+        <el-checkbox v-model="settings.srtShowSender" :label="t('settings.srt_show_sender')" />
 
-        <v-checkbox
-          :label="t('settings.notify_when_record_start')"
-          v-model="settings.noticeOnRecordStart"
-          hide-details
-        />
+        <el-checkbox v-model="settings.noticeOnRecordStart" :label="t('settings.notify_when_record_start')" />
 
-        <v-text-field
-          v-if="settings.noticeOnRecordStart"
-          :label="t('settings.notice_format')"
-          v-model="settings.noticeFormat"
-          persistent-placeholder
-          :placeholder="t('settings.default_notice_format')"
-          append-inner-icon="mdi-help-circle"
-          @click:append-inner="noticeFormatAlertVisible = !noticeFormatAlertVisible"
-        />
-        <v-alert v-model="noticeFormatAlertVisible" closable>
-          <v-alert-title>{{ t('settings.nf_alert_title') }}</v-alert-title>
-          <p class="text-subtitle-1 m-2">{{ t('settings.nf_alert_subtitle') }}</p>
-          <v-table>
+        <el-form-item v-if="settings.noticeOnRecordStart" :label="t('settings.notice_format')">
+          <el-input v-model="settings.noticeFormat" :placeholder="t('settings.default_notice_format')">
+            <template #suffix>
+              <el-button
+                text
+                @click="noticeFormatAlertVisible = !noticeFormatAlertVisible"
+                :aria-label="t('settings.nf_alert_title')"
+                ><i class="mdi mdi-help-circle" aria-hidden="true"
+              /></el-button>
+            </template>
+          </el-input>
+        </el-form-item>
+        <el-alert v-if="noticeFormatAlertVisible" type="info" @close="noticeFormatAlertVisible = false">
+          <strong>{{ t('settings.nf_alert_title') }}</strong>
+          <p class="text-sm my-2">{{ t('settings.nf_alert_subtitle') }}</p>
+          <table class="settings-table">
             <thead>
               <tr>
                 <th class="text-left">{{ t('settings.filed_name') }}</th>
@@ -206,86 +199,66 @@
                 <td>{{ t('settings.field_remarks_hint') }}</td>
               </tr>
             </tbody>
-          </v-table>
-        </v-alert>
+          </table>
+        </el-alert>
 
-        <v-checkbox :label="t('settings.debug_mode')" v-model="settings.debugMode" hide-details />
-      </v-form>
-    </v-card-item>
+        <el-checkbox v-model="settings.debugMode" :label="t('settings.debug_mode')" />
+      </el-form>
+    </div>
 
-    <v-card-title>{{ t('settings.danmaku_burn') }}</v-card-title>
+    <h2 class="section-title">{{ t('settings.danmaku_burn') }}</h2>
 
-    <v-card-item>
+    <div>
       <div v-if="!settings || !danmakuStyle" class="text-center p-4">
-        <v-progress-circular indeterminate color="primary" />
+        <el-progress :percentage="100" :show-text="false" indeterminate />
       </div>
 
-      <v-form v-else>
-        <v-select
-          class="mt-2"
-          :label="t('settings.danmaku_burn_encoder')"
-          v-model="settings.danmakuBurnEncoder"
-          :items="danmakuBurnEncoders.map((value) => ({ value, title: t(`settings.encoder_${value}`) }))"
-          :hint="t('settings.danmaku_burn_encoder_hint')"
-          persistent-hint
-        />
+      <el-form v-else label-position="top" @submit.prevent>
+        <el-form-item :label="t('settings.danmaku_burn_encoder')">
+          <el-select class="mt-2" v-model="settings.danmakuBurnEncoder">
+            <el-option
+              v-for="item in danmakuBurnEncoders.map((value) => ({ value, title: t(`settings.encoder_${value}`) }))"
+              :key="item.value"
+              :label="item.title"
+              :value="item.value"
+            />
+          </el-select>
+          <p class="field-hint">{{ t('settings.danmaku_burn_encoder_hint') }}</p>
+        </el-form-item>
 
-        <v-text-field
-          class="mt-2"
-          :label="t('settings.danmaku_font_name')"
-          v-model="danmakuStyle.fontName"
-          persistent-placeholder
-          :placeholder="t('settings.danmaku_font_name_placeholder')"
-        />
+        <el-form-item :label="t('settings.danmaku_font_name')">
+          <el-input
+            class="mt-2"
+            v-model="danmakuStyle.fontName"
+            :placeholder="t('settings.danmaku_font_name_placeholder')"
+          />
+        </el-form-item>
 
         <div class="grid grid-cols-2 gap-x-4">
-          <v-text-field
-            :label="t('settings.danmaku_font_size')"
-            v-model.number="danmakuStyle.fontSize"
-            type="number"
-            persistent-placeholder
-            placeholder="36"
-          />
-          <v-text-field
-            :label="t('settings.danmaku_opacity')"
-            v-model.number="danmakuStyle.opacity"
-            type="number"
-            step="0.1"
-            persistent-placeholder
-            placeholder="0.8"
-          />
-          <v-text-field
-            :label="t('settings.danmaku_scroll_duration')"
-            v-model.number="danmakuStyle.scrollDuration"
-            type="number"
-            persistent-placeholder
-            placeholder="10"
-          />
-          <v-text-field
-            :label="t('settings.danmaku_display_area')"
-            v-model.number="danmakuStyle.displayAreaRatio"
-            type="number"
-            step="0.1"
-            persistent-placeholder
-            placeholder="0.5"
-          />
-          <v-text-field
-            :label="t('settings.danmaku_time_offset')"
-            v-model.number="danmakuStyle.timeOffset"
-            type="number"
-            step="500"
-            persistent-placeholder
-            placeholder="0"
-          />
+          <el-form-item :label="t('settings.danmaku_font_size')">
+            <el-input-number placeholder="36" v-model="danmakuStyle.fontSize" />
+          </el-form-item>
+          <el-form-item :label="t('settings.danmaku_opacity')">
+            <el-input-number placeholder="0.8" :step="0.1" v-model="danmakuStyle.opacity" />
+          </el-form-item>
+          <el-form-item :label="t('settings.danmaku_scroll_duration')">
+            <el-input-number placeholder="10" v-model="danmakuStyle.scrollDuration" />
+          </el-form-item>
+          <el-form-item :label="t('settings.danmaku_display_area')">
+            <el-input-number placeholder="0.5" :step="0.1" v-model="danmakuStyle.displayAreaRatio" />
+          </el-form-item>
+          <el-form-item :label="t('settings.danmaku_time_offset')">
+            <el-input-number placeholder="0" :step="500" v-model="danmakuStyle.timeOffset" />
+          </el-form-item>
         </div>
-      </v-form>
-    </v-card-item>
+      </el-form>
+    </div>
 
-    <v-card-title>{{ t('settings.provider_auth') }}</v-card-title>
+    <h2 class="section-title">{{ t('settings.provider_auth') }}</h2>
 
-    <v-card-item>
+    <div>
       <div v-if="!providers" class="text-center p-4">
-        <v-progress-circular indeterminate color="primary" />
+        <el-progress :percentage="100" :show-text="false" indeterminate />
       </div>
 
       <div v-else>
@@ -294,8 +267,8 @@
             {{ t(`platform_name.${provider.id}`) }}
           </div>
 
-          <v-chip
-            :color="providerAuthStatuses[provider.id]?.isAuthenticated ? 'success' : 'default'"
+          <el-tag
+            :type="providerAuthStatuses[provider.id]?.isAuthenticated ? 'success' : 'info'"
             size="small"
             class="mb-2"
           >
@@ -304,91 +277,88 @@
                 ? t('settings.auth_logged_in', { name: providerAuthStatuses[provider.id]?.description })
                 : t('settings.auth_not_logged_in')
             }}
-          </v-chip>
+          </el-tag>
 
           <template v-for="field in provider.authFields" :key="field.key">
-            <v-textarea
-              v-if="field.type === 'textarea'"
-              :label="field.label"
-              :placeholder="field.placeholder"
-              v-model="providerAuthInputs[provider.id][field.key]"
-              rows="2"
-              auto-grow
-              hide-details
-              class="mb-2"
-            />
-            <v-text-field
-              v-else
-              :label="field.label"
-              :placeholder="field.placeholder"
-              :type="field.type === 'password' ? 'password' : 'text'"
-              v-model="providerAuthInputs[provider.id][field.key]"
-              hide-details
-              class="mb-2"
-            />
+            <el-form-item v-if="field.type === 'textarea'" :label="field.label">
+              <el-input
+                :placeholder="field.placeholder"
+                v-model="providerAuthInputs[provider.id][field.key]"
+                class="mb-2"
+                type="textarea"
+                :autosize="{ minRows: 2 }"
+                :rows="2"
+              />
+            </el-form-item>
+            <el-form-item v-else :label="field.label">
+              <el-input
+                :placeholder="field.placeholder"
+                :type="field.type === 'password' ? 'password' : 'text'"
+                v-model="providerAuthInputs[provider.id][field.key]"
+                class="mb-2"
+              />
+            </el-form-item>
           </template>
 
-          <div class="d-flex gap-2 mt-2">
-            <v-btn
+          <div class="flex gap-2 mt-2">
+            <el-button
               size="small"
-              variant="tonal"
+              type="primary"
+              plain
               @click="saveProviderAuth(provider.id)"
               :loading="authOperating[provider.id]"
             >
               {{ t('settings.auth_save') }}
-            </v-btn>
-            <v-btn
+            </el-button>
+            <el-button
               v-if="provider.hasAuthFlow"
               size="small"
-              variant="tonal"
+              type="primary"
+              plain
               @click="browserLogin(provider.id)"
               :loading="authLoggingIn[provider.id]"
             >
               {{ t('settings.auth_browser_login') }}
-            </v-btn>
-            <v-btn
-              size="small"
-              variant="text"
-              @click="clearProviderAuth(provider.id)"
-              :loading="authOperating[provider.id]"
-            >
+            </el-button>
+            <el-button size="small" text @click="clearProviderAuth(provider.id)" :loading="authOperating[provider.id]">
               {{ t('settings.auth_clear') }}
-            </v-btn>
+            </el-button>
           </div>
 
-          <v-divider class="mt-4" />
+          <el-divider class="mt-4" />
         </div>
       </div>
-    </v-card-item>
+    </div>
 
-    <v-card-title>{{ t('settings.about') }}</v-card-title>
+    <h2 class="section-title">{{ t('settings.about') }}</h2>
 
-    <v-card-item>
-      <v-table>
+    <div>
+      <table class="settings-table">
         <tbody>
           <tr>
             <td>{{ t('settings.version') }}</td>
             <td>
               v{{ version }}
-              <v-btn
+              <el-button
                 v-if="isClient"
                 class="ml-4"
                 size="small"
-                variant="tonal"
+                type="primary"
+                plain
                 :loading="checkingUpdate"
                 @click="checkForUpdates"
               >
                 {{ t('settings.check_update') }}
-              </v-btn>
+              </el-button>
               <div v-if="updateStatusText" class="my-2 max-w-sm">
                 <div role="status">{{ updateStatusText }}</div>
-                <v-progress-linear
+                <el-progress
                   v-if="updateStatus.state === 'downloading'"
                   class="mt-1"
-                  color="primary"
                   :aria-label="t('settings.update_downloading', { version: updateStatus.version })"
                   :indeterminate="updateStatus.percent === null"
-                  :model-value="updateStatus.percent ?? 0"
+                  :percentage="updateStatus.percent ?? 0"
+                  :show-text="false"
                 />
               </div>
             </td>
@@ -410,14 +380,14 @@
             </td>
           </tr>
         </tbody>
-      </v-table>
-    </v-card-item>
+      </table>
+    </div>
 
-    <v-card-actions class="border-t justify-end">
-      <v-btn @click="apply">{{ t('common.apply') }}</v-btn>
-      <v-btn @click="$router.back">{{ t('common.cancel') }}</v-btn>
-    </v-card-actions>
-  </v-card>
+    <div class="card-actions border-t justify-end">
+      <el-button type="primary" @click="apply">{{ t('common.apply') }}</el-button>
+      <el-button @click="$router.back">{{ t('common.cancel') }}</el-button>
+    </div>
+  </el-card>
 </template>
 
 <script setup lang="ts">

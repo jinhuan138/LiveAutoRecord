@@ -15,6 +15,7 @@
     "bowser": "^2.11.0",
     "date-fns": "catalog:",
     "dplayer": "^1.27.0",
+    "element-plus": "^2.14.10",
     "fast-memoize": "^2.5.2",
     "lodash-es": "^4.17.21",
     "pinia": "^3.0.0",
@@ -23,8 +24,7 @@
     "uuid": "catalog:",
     "vue": "^3.5.0",
     "vue-i18n": "^11.0.0",
-    "vue-router": "^5.0.0",
-    "vuetify": "^3.11.0"
+    "vue-router": "^5.0.0"
   },
   "devDependencies": {
     "@autorecord/http-server": "workspace:^",
