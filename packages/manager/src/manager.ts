@@ -176,6 +176,8 @@ export function createRecorderManager<
         }
       }
 
+      if (recorder.disableAutoCheck) return
+
       await recorder.checkLiveStatusAndRecord({
         getSavePath(data) {
           return genSavePathFromRule(manager, recorder, data)
