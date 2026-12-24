@@ -1,6 +1,0 @@
-{
-  "watch": ["src"],
-  "ext": "ts",
-  "ignore": [],
-  "exec": "cross-env TS_NODE_FILES=true node -r tsconfig-paths/register -r ts-node/register src/index.ts"
-}

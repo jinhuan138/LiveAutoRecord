@@ -39,9 +39,7 @@
     "@types/lodash": "catalog:",
     "@types/node": "catalog:",
     "@types/ramda": "catalog:",
-    "@types/tough-cookie": "^4.0.5",
     "@types/ws": "^8.18.0",
-    "prettier": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:"
   },

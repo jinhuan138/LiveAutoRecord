@@ -29,20 +29,8 @@ export default defineConfig(async (env) => {
         sourcemap: true,
         // 由于是在 node 中工作，大部分情况下都应该是文件路径而不是 dataURI。
         assetsInlineLimit: 0,
+        emitAssets: true,
       },
-      plugins: [
-        // vite 会在 ssr 模式下移除对 asset 类型的文件输出，这里用有点 hack 的方式阻止它这样做。
-        // TODO: 测试 electron-vite v5 是否仍需要此 hack
-        {
-          name: 'prevent:vite:asset:generateBundle',
-          options(opts) {
-            const viteAssetPlugin = opts.plugins?.find((p) => p && 'name' in p && p.name === 'vite:asset')
-            if (viteAssetPlugin) {
-              delete viteAssetPlugin.generateBundle
-            }
-          },
-        },
-      ],
     },
 
     preload: {

@@ -34,7 +34,7 @@
 ### 前置依赖
 
 - Node.js >= 18
-- pnpm 10（项目使用 pnpm Workspaces + Turborepo）
+- pnpm 10（项目使用 pnpm Workspaces）
 - FFmpeg（录制功能需要，系统 PATH 中可用即可）
 
 ### 构建步骤
@@ -43,7 +43,7 @@
 # 1. 安装依赖
 pnpm install
 
-# 2. 全量构建（Turborepo 自动拓扑排序）
+# 2. 全量构建（pnpm 按依赖顺序构建）
 pnpm build
 
 # 或者只构建 CLI 及其依赖

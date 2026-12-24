@@ -40,7 +40,7 @@
 
 ### Built With
 
-<img src="https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white" /> <img src="https://img.shields.io/badge/Turborepo-EF4444?style=for-the-badge&logo=turborepo&logoColor=white" /> <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" /> <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" /> <img src="https://img.shields.io/badge/Vue.js-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white" /> <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" /> <img src="https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white" /> <img src="https://img.shields.io/badge/FFmpeg-007808?style=for-the-badge&logo=ffmpeg&logoColor=white" /> <img src="https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white" />
+<img src="https://img.shields.io/badge/pnpm-F69220?style=for-the-badge&logo=pnpm&logoColor=white" /> <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" /> <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" /> <img src="https://img.shields.io/badge/Vue.js-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white" /> <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" /> <img src="https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white" /> <img src="https://img.shields.io/badge/FFmpeg-007808?style=for-the-badge&logo=ffmpeg&logoColor=white" /> <img src="https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white" />
 
 ## 客户端
 
@@ -99,7 +99,7 @@
 # install dependencies
 pnpm install
 
-# dev electron (Turborepo auto-builds all dependencies)
+# dev electron (pnpm builds workspace dependencies first)
 pnpm app:dev
 
 # build electron application for production
@@ -115,7 +115,7 @@ pnpm app:build
 git clone git@github.com:WhiteMinds/LiveAutoRecord.git && cd LiveAutoRecord
 # 安装依赖
 pnpm install
-# 编译所有包（Turborepo 自动处理构建顺序）
+# 编译所有包（pnpm 按依赖顺序构建）
 pnpm build
 # 启动服务端
 pnpm -F @autorecord/http-server start
@@ -129,7 +129,7 @@ pnpm -F @autorecord/web preview
 # install dependencies
 pnpm install
 
-# dev server (auto-builds dependencies via Turborepo)
+# dev server (pnpm builds workspace dependencies first)
 pnpm dev:server
 pnpm dev:web
 

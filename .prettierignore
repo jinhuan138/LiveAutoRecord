@@ -1,5 +1,4 @@
 node_modules
 lib
 dist
-.turbo
 pnpm-lock.yaml

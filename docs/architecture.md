@@ -18,7 +18,7 @@ LiveAutoRecord（LAR）是一个多直播平台自动录制工具，支持**斗�
 
 ### 2.1 包一览
 
-项目使用 **pnpm 10 Workspaces + Turborepo**（独立版本号，手动维护）管理，共 11 个包：
+项目使用 **pnpm 10 Workspaces**（独立版本号，手动维护）管理，共 11 个包：
 
 | 包名                            | 角色                                                                         | 发布到 npm |
 | ------------------------------- | ---------------------------------------------------------------------------- | ---------- |
@@ -85,13 +85,11 @@ graph TD
 
 ### 2.3 构建顺序
 
-由 Turborepo 自动按拓扑排序，`turbo.json` 中 `"^build"` 声明依赖。等效顺序：
+pnpm 根据工作区包之间的依赖关系排序。构建顺序示意：
 
 ```
 shared --> manager --> core + 4 recorders (并行) --> cli + http-server (并行) --> electron
 ```
-
-第二次构建因 FULL TURBO 缓存命中，可在毫秒级完成。
 
 ---
 
@@ -683,4 +681,4 @@ Provider 只需声明 `authFlow`（loginURL + checkLoginResult 纯函数），�
 | HTTP     | axios 1.x                                                                |
 | 事件     | mitt (轻量级 EventEmitter)                                               |
 | 持久化   | JSON 文件 (Steno 原子写入)                                               |
-| Monorepo | pnpm 10 Workspaces + Turborepo                                           |
+| Monorepo | pnpm 10 Workspaces                                                       |

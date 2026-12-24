@@ -984,7 +984,7 @@ Recorder 需要在正确的时机发射以下事件：
 ### 6.8 构建和测试
 
 ```bash
-# 全量构建（Turborepo 自动拓扑排序）
+# 全量构建（pnpm 按依赖顺序构建）
 pnpm build
 
 # 通过 CLI 快速验证

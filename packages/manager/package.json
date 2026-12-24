@@ -41,7 +41,6 @@
     "@types/lodash": "catalog:",
     "@types/ramda": "catalog:",
     "@types/string-template": "^1.0.6",
-    "@types/uuid": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:"
   },

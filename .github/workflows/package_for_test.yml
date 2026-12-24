@@ -105,7 +105,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: 编译依赖并打包（不由 electron-builder 发布）
         run: |
-          pnpm exec turbo run build --filter=@autorecord/electron^...
+          pnpm --filter "@autorecord/electron^..." run build
           pnpm -F @autorecord/electron app:build --publish never
 
       - name: Upload Dmg

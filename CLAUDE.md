@@ -8,7 +8,7 @@ LiveAutoRecord（LAR）是一个多直播平台自动录制工具，支持斗鱼
 
 ## Monorepo 结构
 
-pnpm 10 Workspaces + Turborepo，`apps/` + `packages/` 分层，包含 11 个包：
+pnpm 10 Workspaces，`apps/` + `packages/` 分层，包含 11 个包：
 
 | 包                              | 位置                         | 角色                                                               | 发布 |
 | ------------------------------- | ---------------------------- | ------------------------------------------------------------------ | ---- |
@@ -34,7 +34,7 @@ pnpm 10 Workspaces + Turborepo，`apps/` + `packages/` 分层，包含 11 个包
 
 ```bash
 pnpm install
-# Turborepo 自动按拓扑排序编译所有依赖，然后并行运行 http-server watch + electron-vite dev
+# pnpm 按依赖顺序编译 Electron 的工作区依赖，然后并行运行 http-server watch + electron-vite dev
 pnpm app:dev
 ```
 
@@ -59,7 +59,7 @@ node apps/cli/lib/bin.js list --json
 ### 构建
 
 ```bash
-# 全量构建（Turborepo 自动拓扑排序 + 缓存）
+# 全量构建（pnpm 按依赖顺序构建）
 pnpm build
 
 # Electron 打包（输出 .exe / .dmg）
@@ -75,12 +75,6 @@ pnpm -F @autorecord/web build   # 通过 nginx 等提供静态文件
 ```bash
 pnpm -F @autorecord/<package-name> build    # TypeScript 编译
 pnpm -F @autorecord/<package-name> watch    # 监听模式
-```
-
-### 清理
-
-```bash
-pnpm clean   # 删除所有 node_modules、lib、dist、.turbo
 ```
 
 **注意**：目前无测试框架，无测试命令。

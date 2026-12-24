@@ -27,7 +27,6 @@
   "license": "LGPL",
   "dependencies": {
     "axios": "catalog:",
-    "cheerio": "^1.0.0",
     "crypto-js": "^4.1.1",
     "mitt": "catalog:",
     "ramda": "catalog:",
@@ -41,9 +40,7 @@
     "@types/lodash": "catalog:",
     "@types/node": "catalog:",
     "@types/ramda": "catalog:",
-    "@types/uuid": "catalog:",
     "@types/ws": "^8.18.0",
-    "prettier": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:"
   },

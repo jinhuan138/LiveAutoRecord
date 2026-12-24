@@ -7,17 +7,16 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
-    "app:dev": "turbo run build --filter=@autorecord/electron^... && concurrently \"pnpm -F @autorecord/http-server watch\" \"pnpm -F @autorecord/electron dev\"",
-    "app:build": "turbo run build --filter=@autorecord/electron^... && pnpm -F @autorecord/electron app:build",
-    "dev:server": "turbo run build --filter=@autorecord/http-server^... && pnpm -F @autorecord/http-server start:dev",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm --filter \"./packages/*\" run build && pnpm -r run typecheck",
+    "app:dev": "pnpm --filter \"@autorecord/electron^...\" run build && concurrently \"pnpm -F @autorecord/http-server watch\" \"pnpm -F @autorecord/electron dev\"",
+    "app:build": "pnpm --filter \"@autorecord/electron^...\" run build && pnpm -F @autorecord/electron app:build",
+    "dev:server": "pnpm --filter \"@autorecord/http-server^...\" run build && pnpm -F @autorecord/http-server start:dev",
     "dev:web": "pnpm -F @autorecord/web dev",
-    "dev:cli": "turbo run build --filter=@autorecord/cli^... && pnpm -F @autorecord/cli build",
+    "dev:cli": "pnpm --filter \"@autorecord/cli^...\" run build && pnpm -F @autorecord/cli build",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "clean": "rimraf --glob '**/node_modules' '**/lib' '**/dist' '**/.turbo'",
     "prepare": "husky"
   },
   "devDependencies": {
@@ -25,8 +24,6 @@
     "husky": "^9.1.7",
     "lint-staged": "^16.2.7",
     "prettier": "catalog:",
-    "rimraf": "^6.0.0",
-    "turbo": "^2.8.0",
     "vitepress": "^1.6.4"
   },
   "lint-staged": {

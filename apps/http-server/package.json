@@ -51,9 +51,6 @@
     "@types/lodash": "catalog:",
     "@types/morgan": "^1.9.9",
     "@types/ramda": "catalog:",
-    "cross-env": "^7.0.3",
-    "nodemon": "^3.0.0",
-    "ts-node": "^10.9.1",
     "tsup": "catalog:",
     "typescript": "catalog:"
   }
