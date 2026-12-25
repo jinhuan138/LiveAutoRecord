@@ -3,6 +3,7 @@
     <div class="h-screen overflow-auto" :class="{ hidden: currentRouteParentIsRecordersManage }">
       <div class="sticky left-0 top-0 toolbar flex p-4 z-[2]">
         <div class="flex flex-auto flex-wrap items-center gap-3">
+          <UpdateButton />
           <el-select
             class="basis-64 shrink-0 grow-0"
             v-model="sortMode"
@@ -60,6 +61,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import type { ClientRecorder } from '@autorecord/http-server'
 import { RecorderService } from '../../services/RecorderService'
+import UpdateButton from './UpdateButton.vue'
 import RecorderCard from './RecorderCard.vue'
 import { RouteNames } from '../../router'
 import { assert } from '../../utils'

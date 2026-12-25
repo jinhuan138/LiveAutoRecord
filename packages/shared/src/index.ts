@@ -38,7 +38,7 @@ export interface DanmakuStyle {
 
 export type ClientUpdateStatus =
   | { state: 'idle' }
-  | { state: 'available'; version: string }
+  | { state: 'available'; version: string; externalUrl?: string }
   | { state: 'downloading'; version: string; percent: number | null }
   | { state: 'downloaded'; version: string }
 
@@ -51,6 +51,8 @@ export interface ClientAPI {
   openRecordDirectory(recordId: string): Promise<boolean>
   /** 手动检查新版本，结果由客户端通过系统对话框提示 */
   checkForUpdates(): Promise<void>
+  startUpdateDownload(): Promise<void>
+  confirmUpdateInstall(): Promise<void>
   getUpdateStatus(): Promise<ClientUpdateStatus>
   onUpdateStatusChange(listener: (status: ClientUpdateStatus) => void): () => void
 }

@@ -1,13 +1,8 @@
-/**
- * 客户端更新。
- * - Windows：后台静默下载新版本，下次启动、录制服务开始前询问是否安装；手动检查时可以立即下载安装。
- *   安装会关闭应用，所以不会在运行中自动安装，避免打断录制。
- * - macOS 等其他平台：没有代码签名无法自动更新，只提示新版本，由用户前往下载页手动下载安装。
- */
+/** 后台只检查版本，下载和安装均由用户主动触发。 */
 import path from 'path'
 import { app, dialog, net, shell, BrowserWindow } from 'electron'
 // electron-updater 是 CJS 包，autoUpdater 以 getter 导出，ESM 下无法具名导入
-import electronUpdater, { type AppUpdater, type CancellationToken, type UpdateInfo } from 'electron-updater'
+import electronUpdater, { type AppUpdater, type UpdateInfo } from 'electron-updater'
 import type { ClientUpdateStatus } from '@autorecord/shared'
 import { logger } from './logger'
 import { paths } from './env'
@@ -18,15 +13,11 @@ import packageJSON from '../package.json'
 const AUTO_CHECK_DELAY = 10_000
 const AUTO_CHECK_INTERVAL = 24 * 60 * 60 * 1000
 const REQUEST_TIMEOUT = 15_000
-/** 启动时安装前需要重新校验一次更新信息，超时就先正常启动，下次再问 */
-const STARTUP_INSTALL_TIMEOUT = 30_000
 
 const updaterStatePath = path.join(paths.config, 'updater.json')
 
 interface UpdaterState {
-  /** 用户选择跳过的版本，自动检查时不再提示 */
-  skippedVersion?: string
-  /** 已在后台下载完成、等待安装的版本（仅 Windows） */
+  /** 已下载完成、等待安装的版本（仅 Windows） */
   downloadedVersion?: string
 }
 
@@ -38,77 +29,40 @@ interface LatestRelease {
 const messages = {
   zh: {
     title: '检查更新',
-    available: (v: string) => `发现新版本 v${v}`,
-    availableDetail: (current: string) => `当前版本 v${current}，是否立即下载？下载完成后可以选择何时安装。`,
-    manualDetail: (current: string) => `当前版本 v${current}。macOS 版需要前往下载页手动下载安装。`,
-    download: '立即下载',
     openDownloadPage: '前往下载',
-    later: '稍后提醒',
-    skip: '跳过此版本',
     downloaded: (v: string) => `新版本 v${v} 已下载完成`,
     downloadedDetail: '安装时会关闭应用，正在进行的录制会中断，安装完成后自动重新打开。',
     installNow: '立即安装',
-    installOnNextLaunch: '下次启动时安装',
-    startupInstall: (v: string) => `新版本 v${v} 已下载，是否现在安装？`,
-    startupInstallDetail: '安装完成后会自动重新打开应用。',
-    startupLater: '稍后',
-    downloading: '正在下载新版本，请稍候',
+    later: '稍后',
     latest: (current: string) => `当前已是最新版本 v${current}`,
     failed: '检查更新失败，请检查网络后重试',
     downloadFailed: '下载更新失败，可以前往下载页手动下载安装',
-    installFailed: '安装更新失败，将正常启动，下次启动时会再次询问',
     ok: '确定',
   },
   en: {
     title: 'Check for Updates',
-    available: (v: string) => `New version v${v} is available`,
-    availableDetail: (current: string) =>
-      `Current version is v${current}. Download it now? You can choose when to install after downloading.`,
-    manualDetail: (current: string) =>
-      `Current version is v${current}. On macOS, please download and install it from the download page.`,
-    download: 'Download',
     openDownloadPage: 'Open Download Page',
-    later: 'Remind Me Later',
-    skip: 'Skip This Version',
     downloaded: (v: string) => `New version v${v} has been downloaded`,
     downloadedDetail:
       'Installing will close the app and interrupt ongoing recordings. The app will reopen after installation.',
     installNow: 'Install Now',
-    installOnNextLaunch: 'Install on Next Launch',
-    startupInstall: (v: string) => `New version v${v} has been downloaded. Install it now?`,
-    startupInstallDetail: 'The app will reopen after installation.',
-    startupLater: 'Later',
-    downloading: 'Downloading the new version, please wait',
+    later: 'Later',
     latest: (current: string) => `You are using the latest version v${current}`,
     failed: 'Failed to check for updates, please check your network and try again',
     downloadFailed: 'Failed to download the update. You can download it manually from the download page',
-    installFailed: 'Failed to install the update. The app will start normally and ask again next launch',
     ok: 'OK',
   },
   ru: {
     title: 'Проверка обновлений',
-    available: (v: string) => `Доступна новая версия v${v}`,
-    availableDetail: (current: string) =>
-      `Текущая версия v${current}. Скачать сейчас? После загрузки можно выбрать время установки.`,
-    manualDetail: (current: string) =>
-      `Текущая версия v${current}. В macOS скачайте и установите обновление со страницы загрузки.`,
-    download: 'Скачать',
     openDownloadPage: 'Открыть страницу загрузки',
-    later: 'Напомнить позже',
-    skip: 'Пропустить эту версию',
     downloaded: (v: string) => `Новая версия v${v} загружена`,
     downloadedDetail:
       'Установка закроет приложение и прервёт текущие записи. После установки приложение откроется снова.',
     installNow: 'Установить сейчас',
-    installOnNextLaunch: 'Установить при следующем запуске',
-    startupInstall: (v: string) => `Новая версия v${v} загружена. Установить сейчас?`,
-    startupInstallDetail: 'После установки приложение откроется снова.',
-    startupLater: 'Позже',
-    downloading: 'Новая версия загружается, подождите',
+    later: 'Позже',
     latest: (current: string) => `Установлена последняя версия v${current}`,
     failed: 'Не удалось проверить обновления, проверьте сеть и повторите попытку',
     downloadFailed: 'Не удалось загрузить обновление. Скачайте его вручную со страницы загрузки',
-    installFailed: 'Не удалось установить обновление. Приложение запустится как обычно и спросит снова',
     ok: 'OK',
   },
 }
@@ -218,11 +172,7 @@ function setTaskbarProgress(progress: number) {
 }
 
 /** 下载 checkWithUpdater 检查到的版本，已下载过时会校验并直接使用缓存 */
-async function downloadUpdate(
-  version: string,
-  showTaskbarProgress: boolean,
-  cancellationToken?: CancellationToken,
-): Promise<void> {
+async function downloadUpdate(version: string): Promise<void> {
   const instance = getUpdater()
   let lastPercent: number | null = null
   const onProgress = (info: { percent: number }) => {
@@ -231,7 +181,7 @@ async function downloadUpdate(
     if (percent === lastPercent) return
     lastPercent = percent
     setUpdateStatus({ state: 'downloading', version, percent })
-    if (showTaskbarProgress) setTaskbarProgress(percent / 100)
+    setTaskbarProgress(percent / 100)
   }
   const currentStatus = getUpdateStatus()
   if (currentStatus.state !== 'downloaded' || currentStatus.version !== version) {
@@ -239,15 +189,17 @@ async function downloadUpdate(
   }
   instance.on('download-progress', onProgress)
   try {
-    await instance.downloadUpdate(cancellationToken)
+    await instance.downloadUpdate()
+    readyVersion = version
     updateState({ downloadedVersion: version })
     setUpdateStatus({ state: 'downloaded', version })
   } catch (error) {
+    updateState({ downloadedVersion: undefined })
     setUpdateStatus({ state: 'available', version })
     throw error
   } finally {
     instance.off('download-progress', onProgress)
-    if (showTaskbarProgress) setTaskbarProgress(-1)
+    setTaskbarProgress(-1)
   }
 }
 
@@ -275,102 +227,42 @@ async function fetchLatestRelease(): Promise<LatestRelease> {
   return { version: data.tag_name.replace(/^v/, ''), url: data.html_url }
 }
 
-/** 不支持自动更新的平台：只提示新版本，让用户自己去下载页下载 */
-async function checkAndNotify(manual: boolean): Promise<void> {
-  const t = getMessages()
-  const currentVersion = app.getVersion()
+let busy = false
+let readyVersion: string | undefined
 
-  let release: LatestRelease
+export async function checkForUpdates(manual = false): Promise<void> {
+  if (busy) return
+  busy = true
+  const t = getMessages()
   try {
-    release = await fetchLatestRelease()
+    if (isAutoUpdateSupported()) {
+      if (await checkWithUpdater()) return
+    } else {
+      const release = await fetchLatestRelease()
+      if (isNewerVersion(release.version, app.getVersion())) {
+        setUpdateStatus({ state: 'available', version: release.version, externalUrl: release.url })
+        return
+      }
+      setUpdateStatus({ state: 'idle' })
+    }
+    if (manual)
+      await showMessageBox({ type: 'info', title: t.title, message: t.latest(app.getVersion()), buttons: [t.ok] })
   } catch (error) {
     logger.warn('check for updates failed', error)
     if (manual) await showMessageBox({ type: 'error', title: t.title, message: t.failed, buttons: [t.ok] })
-    return
-  }
-
-  if (!isNewerVersion(release.version, currentVersion)) {
-    setUpdateStatus({ state: 'idle' })
-    if (manual) {
-      await showMessageBox({ type: 'info', title: t.title, message: t.latest(currentVersion), buttons: [t.ok] })
-    }
-    return
-  }
-
-  setUpdateStatus({ state: 'available', version: release.version })
-  if (!manual && readState().skippedVersion === release.version) return
-
-  const { response } = await showMessageBox({
-    type: 'info',
-    title: t.title,
-    message: t.available(release.version),
-    detail: t.manualDetail(currentVersion),
-    buttons: [t.openDownloadPage, t.later, t.skip],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-  })
-  if (response === 0) {
-    await shell.openExternal(release.url)
-  } else if (response === 2) {
-    updateState({ skippedVersion: release.version })
+  } finally {
+    busy = false
   }
 }
 
-/** 自动检查：有新版本就在后台静默下载，等下次启动时再询问安装 */
-async function checkAndDownloadInBackground(): Promise<void> {
-  let info: UpdateInfo | null
-  try {
-    info = await checkWithUpdater()
-  } catch (error) {
-    logger.warn('check for updates failed', error)
-    return
-  }
-  if (!info || readState().skippedVersion === info.version) return
-
-  try {
-    await downloadUpdate(info.version, false)
-    logger.info(`update v${info.version} downloaded, will ask to install on next launch`)
-  } catch (error) {
-    logger.warn('download update failed', error)
-  }
-}
-
-/** 手动检查：有新版本时询问是否下载，下载完成后询问立即安装还是下次启动时安装 */
-async function checkAndDownloadManually(): Promise<void> {
+export async function startUpdateDownload(): Promise<void> {
+  const status = getUpdateStatus()
+  if (busy || status.state !== 'available') return
+  if (status.externalUrl) return shell.openExternal(status.externalUrl)
+  busy = true
   const t = getMessages()
-  const currentVersion = app.getVersion()
-
-  let info: UpdateInfo | null
   try {
-    info = await checkWithUpdater()
-  } catch (error) {
-    logger.warn('check for updates failed', error)
-    await showMessageBox({ type: 'error', title: t.title, message: t.failed, buttons: [t.ok] })
-    return
-  }
-  if (!info) {
-    await showMessageBox({ type: 'info', title: t.title, message: t.latest(currentVersion), buttons: [t.ok] })
-    return
-  }
-
-  if (readState().downloadedVersion !== info.version) {
-    const { response } = await showMessageBox({
-      type: 'info',
-      title: t.title,
-      message: t.available(info.version),
-      detail: t.availableDetail(currentVersion),
-      buttons: [t.download, t.later, t.skip],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    })
-    if (response === 2) updateState({ skippedVersion: info.version })
-    if (response !== 0) return
-  }
-
-  try {
-    await downloadUpdate(info.version, true)
+    await downloadUpdate(status.version)
   } catch (error) {
     logger.warn('download update failed', error)
     const { response } = await showMessageBox({
@@ -382,113 +274,42 @@ async function checkAndDownloadManually(): Promise<void> {
       cancelId: 1,
       noLink: true,
     })
-    if (response === 0) await shell.openExternal(getReleasePageURL(info.version))
-    return
-  }
-
-  const { response } = await showMessageBox({
-    type: 'info',
-    title: t.title,
-    message: t.downloaded(info.version),
-    detail: t.downloadedDetail,
-    buttons: [t.installNow, t.installOnNextLaunch],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
-  })
-  if (response === 0) installUpdate()
-}
-
-let checking = false
-
-/**
- * @param manual 用户手动检查时，已是最新版本或检查失败也会提示，并且忽略之前跳过的版本
- */
-export async function checkForUpdates(manual = false): Promise<void> {
-  if (checking) {
-    if (manual) {
-      const t = getMessages()
-      await showMessageBox({ type: 'info', title: t.title, message: t.downloading, buttons: [t.ok] })
-    }
-    return
-  }
-  checking = true
-
-  try {
-    if (!isAutoUpdateSupported()) {
-      await checkAndNotify(manual)
-    } else if (manual) {
-      await checkAndDownloadManually()
-    } else {
-      await checkAndDownloadInBackground()
-    }
+    if (response === 0) await shell.openExternal(getReleasePageURL(status.version))
   } finally {
-    checking = false
+    busy = false
   }
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      onTimeout?.()
-      reject(new Error(`timed out after ${ms}ms`))
-    }, ms)
-  })
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
-}
-
-/**
- * 启动时（录制服务开始前）如果有已下载的新版本，询问是否安装。
- * @returns 是否已开始安装，开始安装时应用会退出，调用方不应再继续启动
- */
-export async function installDownloadedUpdateOnStartup(): Promise<boolean> {
-  if (!isAutoUpdateSupported()) return false
-
-  const { downloadedVersion } = readState()
-  if (!downloadedVersion) return false
-  if (!isNewerVersion(downloadedVersion, app.getVersion())) {
-    // 已经装上了（或者手动装了更高版本），清掉记录
-    updateState({ downloadedVersion: undefined })
-    return false
-  }
-
+export async function confirmUpdateInstall(): Promise<void> {
+  const status = getUpdateStatus()
+  if (busy || status.state !== 'downloaded') return
+  busy = true
   const t = getMessages()
-  const { response } = await dialog.showMessageBox({
-    type: 'info',
-    title: t.title,
-    message: t.startupInstall(downloadedVersion),
-    detail: t.startupInstallDetail,
-    buttons: [t.installNow, t.startupLater],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-  })
-  // 选择稍后时保留记录，下次启动再问
-  if (response !== 0) return false
-
   try {
-    // 安装前需要重新获取更新信息，并用它校验缓存的安装包
-    const info = await withTimeout(checkWithUpdater(), STARTUP_INSTALL_TIMEOUT)
-    if (info?.version !== downloadedVersion) {
-      // 服务器上已经没有这个版本或有了更新的版本，缓存作废，等后台重新下载
-      logger.info(`downloaded update v${downloadedVersion} is outdated, latest is ${info?.version ?? 'none'}`)
-      updateState({ downloadedVersion: undefined })
-      return false
+    const { response } = await showMessageBox({
+      type: 'info',
+      title: t.title,
+      message: t.downloaded(status.version),
+      detail: t.downloadedDetail,
+      buttons: [t.installNow, t.later],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    })
+    if (response !== 0) return
+    // 重启后重新获取更新信息并校验缓存，版本变化时交由用户重新选择。
+    if (readyVersion !== status.version) {
+      const info = await checkWithUpdater()
+      if (info?.version !== status.version) return
+      await downloadUpdate(status.version)
     }
-    // 正常情况下直接用缓存；缓存丢失需要重新下载时不在启动阶段等太久，取消后交给后台下载
-    const cancellationToken = new electronUpdater.CancellationToken()
-    await withTimeout(downloadUpdate(info.version, false, cancellationToken), STARTUP_INSTALL_TIMEOUT, () =>
-      cancellationToken.cancel(),
-    )
+    installUpdate()
   } catch (error) {
-    logger.warn('install downloaded update on startup failed', error)
-    await dialog.showMessageBox({ type: 'error', title: t.title, message: t.installFailed, buttons: [t.ok] })
-    return false
+    logger.warn('prepare installation failed', error)
+    await showMessageBox({ type: 'error', title: t.title, message: t.failed, buttons: [t.ok] })
+  } finally {
+    busy = false
   }
-
-  installUpdate()
-  return true
 }
 
 /** 启动后延迟检查一次，之后每天检查一次。开发环境下不检查 */

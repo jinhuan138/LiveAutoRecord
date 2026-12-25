@@ -9,7 +9,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 import { getRecord, startServer } from '@autorecord/http-server'
 import ffmpegPathFromModule from 'ffmpeg-static'
 import { getSettings, setSettings } from './settings'
-import { checkForUpdates, getUpdateStatus, initAutoCheckForUpdates, installDownloadedUpdateOnStartup } from './updater'
+import {
+  checkForUpdates,
+  getUpdateStatus,
+  initAutoCheckForUpdates,
+  startUpdateDownload,
+  confirmUpdateInstall,
+} from './updater'
 import trayPNG from './assets/tray.png'
 import trayICO from './assets/tray.ico'
 import iconPNG from './assets/icon.png'
@@ -47,9 +53,6 @@ function initSingleInstanceLock() {
 async function initApp() {
   // windows 下的通知会展示 AppUserModelID
   app.setAppUserModelId(packageJSON.build.productName)
-
-  // 必须在录制服务启动前询问，这时还没有开始录制，安装不会打断录像
-  if (await installDownloadedUpdateOnStartup()) return
 
   startServer({
     getSettings: async () => getSettings(),
@@ -108,6 +111,8 @@ function initIPC() {
   })
 
   ipcMain.handle('check-for-updates', () => checkForUpdates(true))
+  ipcMain.handle('start-update-download', () => startUpdateDownload())
+  ipcMain.handle('confirm-update-install', () => confirmUpdateInstall())
   ipcMain.handle('get-update-status', () => getUpdateStatus())
 }
 

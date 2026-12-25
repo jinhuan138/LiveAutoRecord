@@ -19,6 +19,12 @@ const clientAPI: ClientAPI = {
   checkForUpdates() {
     return ipcRenderer.invoke('check-for-updates')
   },
+  startUpdateDownload() {
+    return ipcRenderer.invoke('start-update-download')
+  },
+  confirmUpdateInstall() {
+    return ipcRenderer.invoke('confirm-update-install')
+  },
   getUpdateStatus() {
     return ipcRenderer.invoke('get-update-status')
   },
