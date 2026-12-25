@@ -1,13 +1,12 @@
 import { createI18n } from 'vue-i18n'
-import { LARServerService } from './services/LARServerService'
+import { initialSettings } from './services/LARServerService'
 import zhMessages from './messages/zh'
 import ruMessages from './messages/ru'
 import enMessages from './messages/en'
 import { enUS as dateEN, zhCN as dateZH, ru as dateRU } from 'date-fns/locale'
 import { format, formatDuration } from 'date-fns'
 
-// TODO: 先简单点，直接在这里调 getSettings，没有本地缓存
-const { locale = navigator.language } = await LARServerService.getSettings({})
+const locale = initialSettings?.locale ?? navigator.language
 
 export const i18nOpts = {
   legacy: false,

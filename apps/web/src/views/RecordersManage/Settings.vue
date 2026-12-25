@@ -2,7 +2,7 @@
   <el-card class="mx-auto my-4 max-w-2xl">
     <h2 class="section-title flex gap-3 items-center">
       {{ t('settings.global_recording_settings') }}
-      <el-button v-if="isChanged" size="small" type="primary" plain @click="reset">
+      <el-button v-if="!isOffline && isChanged" size="small" type="primary" plain @click="reset">
         {{ t('common.reset') }}
       </el-button>
     </h2>
@@ -98,7 +98,7 @@
           size="small"
           type="primary"
           plain
-          :disabled="!manager.savePathRule || previewingSavePath"
+          :disabled="isOffline || !manager.savePathRule || previewingSavePath"
           :loading="previewingSavePath"
           @click="previewSavePath"
         >
@@ -257,7 +257,7 @@
     <h2 class="section-title">{{ t('settings.provider_auth') }}</h2>
 
     <div>
-      <div v-if="!providers" class="text-center p-4">
+      <div v-if="!providers && !isOffline" class="text-center p-4">
         <el-progress :percentage="100" :show-text="false" indeterminate />
       </div>
 
@@ -384,7 +384,7 @@
     </div>
 
     <div class="card-actions border-t justify-end">
-      <el-button type="primary" @click="apply">{{ t('common.apply') }}</el-button>
+      <el-button type="primary" :disabled="isOffline" @click="apply">{{ t('common.apply') }}</el-button>
       <el-button @click="$router.back">{{ t('common.cancel') }}</el-button>
     </div>
   </el-card>
@@ -395,7 +395,7 @@ import type { API } from '@autorecord/http-server'
 import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { LARServerService } from '../../services/LARServerService'
+import { isOffline, LARServerService } from '../../services/LARServerService'
 import { ClientService } from '../../services/ClientService'
 import { RecordService } from '../../services/RecordService'
 import { useEffectInLifecycle } from '../../hooks'
@@ -493,6 +493,12 @@ useEffectInLifecycle(() => {
 })
 
 onMounted(async () => {
+  if (isOffline) {
+    // 离线只初始化空表单，不保存到服务端。
+    manager.value = {}
+    settings.value = { notExitOnAllWindowsClosed: false, noticeOnRecordStart: false, danmakuStyle: {} }
+    return
+  }
   manager.value = await LARServerService.getManager({})
   managerDefault.value = await LARServerService.getManagerDefault({})
   settings.value = await LARServerService.getSettings({})

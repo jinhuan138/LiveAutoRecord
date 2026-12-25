@@ -67,7 +67,7 @@ import { RouteNames } from '../../router'
 import { assert } from '../../utils'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { LARServerService } from '../../services/LARServerService'
+import { isOffline, LARServerService } from '../../services/LARServerService'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -118,14 +118,15 @@ const sortModes: SortMode[] = [
 const sortMode = ref(sortModes[0])
 const filterText = ref<string>('')
 
-// TODO: 不知道为啥直接 await 会白屏，先简单实现
-LARServerService.getSettings({}).then((settings) => {
-  sortMode.value = sortModes.find((mode) => mode.id === settings.sortMode) ?? sortModes[0]
-})
-watch(sortMode, async ({ id }) => {
-  const settings = await LARServerService.getSettings({})
-  await LARServerService.setSettings({ ...settings, sortMode: id })
-})
+if (!isOffline) {
+  LARServerService.getSettings({}).then((settings) => {
+    sortMode.value = sortModes.find((mode) => mode.id === settings.sortMode) ?? sortModes[0]
+  })
+  watch(sortMode, async ({ id }) => {
+    const settings = await LARServerService.getSettings({})
+    await LARServerService.setSettings({ ...settings, sortMode: id })
+  })
+}
 
 const displayingRecorders = computed(() => {
   const fields: (keyof ClientRecorder)[] = ['remarks', 'channelId']
@@ -165,6 +166,7 @@ const displayingRecorders = computed(() => {
 })
 
 onMounted(async () => {
+  if (isOffline) return
   const items = await RecorderService.getReactiveRecorders()
   recorders.value = items
 })

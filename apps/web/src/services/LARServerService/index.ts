@@ -1,7 +1,7 @@
 import axios from 'axios'
 import type { API } from '@autorecord/http-server'
 import { createTypedObjectFromEntries, omit } from '../../utils'
-import { getServerMessages } from './server_messages'
+import { connectServerMessages, getServerMessages } from './server_messages'
 
 // TODO: 暂时用固定值
 const baseURL = 'http://localhost:8085/api'
@@ -9,6 +9,37 @@ const baseURL = 'http://localhost:8085/api'
 const requester = axios.create({
   baseURL,
 })
+
+// 开发时复用首次设置请求判断连接状态，HTTP 业务错误仍然向上抛出。
+async function loadInitialSettings() {
+  if (!import.meta.env.DEV) return getSettings({})
+  try {
+    return await getSettings({}, 2500)
+  } catch (error) {
+    if (!axios.isAxiosError(error) || error.response || !error.request) throw error
+    return undefined
+  }
+}
+
+export const initialSettings = await loadInitialSettings()
+export const isOffline = import.meta.env.DEV && initialSettings === undefined
+
+if (isOffline) {
+  // 串行探测，恢复后重新初始化当前路由、订阅和缓存。
+  const retry = async () => {
+    try {
+      await getSettings({}, 2500)
+    } catch (error) {
+      if (!axios.isAxiosError(error)) throw error
+      window.setTimeout(retry, 10000)
+      return
+    }
+    window.location.reload()
+  }
+  window.setTimeout(retry, 10000)
+} else {
+  connectServerMessages(baseURL)
+}
 
 // 这里是 web 与外部系统（http-server）对接的地方，整体上对应的是 server 的路由部分（而不是 API 的实现部分）。
 // 两个系统的这个部分只决定调用哪个 API、参数如何传输（比如一部分参数走 query，一部分走 body）。
@@ -129,8 +160,8 @@ async function getRecordVideoURL(args: { id: string }): Promise<string> {
   return `${baseURL}/records/${args.id}/video`
 }
 
-async function getSettings(args: API.getSettings.Args): Promise<API.getSettings.Resp> {
-  const resp = await requester.get<{ payload: API.getSettings.Resp }>('/settings')
+async function getSettings(args: API.getSettings.Args, timeout = 0): Promise<API.getSettings.Resp> {
+  const resp = await requester.get<{ payload: API.getSettings.Resp }>('/settings', { timeout })
   return resp.data.payload
 }
 

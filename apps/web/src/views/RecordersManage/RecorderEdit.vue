@@ -74,7 +74,12 @@
     </div>
 
     <div class="card-actions border-t justify-end">
-      <el-button type="primary" @click="applyOrAddRecorder" :loading="operating || parsing" :disabled="operating">
+      <el-button
+        type="primary"
+        @click="applyOrAddRecorder"
+        :loading="operating || parsing"
+        :disabled="isOffline || operating"
+      >
         {{ parsing ? $t('edit.waiting_for_parsing') : isCreating ? $t('common.add') : $t('common.apply') }}
       </el-button>
       <el-button @click="$router.back" :disabled="operating">{{ $t('common.cancel') }}</el-button>
@@ -90,7 +95,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useEffectInLifecycle } from '../../hooks'
 import { RouteNames } from '../../router'
 import { InteractionService } from '../../services/InteractionService'
-import { LARServerService } from '../../services/LARServerService'
+import { isOffline, LARServerService } from '../../services/LARServerService'
 import { RecorderService } from '../../services/RecorderService'
 import { useI18n } from 'vue-i18n'
 
@@ -112,7 +117,7 @@ const loading = ref(!isCreating)
 const recorder = reactive<Partial<ClientRecorder> & API.addRecorder.Args & API.updateRecorder.Args>({
   providerId: defaultProviderId,
   channelId: '',
-  quality: 'medium',
+  quality: 'highest',
   streamPriorities: [],
   sourcePriorities: [],
 })
@@ -142,7 +147,7 @@ let inputRevision = 0
 let pendingParse: { revision: number; result: Promise<boolean> } | undefined
 const parseChannelURL = (): Promise<boolean> => {
   const url = recorder.channelId.match(/https?:\/\/[^\s<>"()\[\]，。！？；、）】》]+/i)?.[0]
-  if (!url) return Promise.resolve(false)
+  if (isOffline || !url) return Promise.resolve(false)
 
   const revision = inputRevision
   if (pendingParse?.revision === revision) return pendingParse.result

@@ -1,7 +1,15 @@
 <template>
   <el-config-provider :locale="componentLocale">
     <div class="app-shell min-h-screen">
-      <router-view />
+      <el-empty v-if="isOffline && $route.name === RouteNames.Player" description="连接后端后可播放录像" />
+      <router-view v-else />
+      <div
+        v-if="isOffline"
+        role="status"
+        class="pointer-events-none fixed bottom-4 right-4 z-[2000] rounded-lg bg-slate-800 px-3 py-2 text-sm text-white shadow"
+      >
+        后端未连接 · 恢复后自动刷新
+      </div>
 
       <el-dialog
         v-model="dataRecoveryDialogVisible"
@@ -39,8 +47,9 @@ import ru from 'element-plus/es/locale/lang/ru'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { useI18n } from 'vue-i18n'
 import type { API } from '@autorecord/http-server'
+import { RouteNames } from './router'
 import { ClientService } from './services/ClientService'
-import { LARServerService } from './services/LARServerService'
+import { isOffline, LARServerService } from './services/LARServerService'
 import { useDateFNS } from './i18n'
 
 type DataRecoveryNotice = API.getDataRecoveryNotices.Resp[number]
@@ -73,6 +82,7 @@ onMounted(async () => {
     document.title = `LAR 直播自动录制 v${clientAPI.getVersion()}`
   }
 
+  if (isOffline) return
   dataRecoveryNotices.value = await LARServerService.getDataRecoveryNotices({})
   dataRecoveryDialogVisible.value = dataRecoveryNotices.value.length > 0
 })

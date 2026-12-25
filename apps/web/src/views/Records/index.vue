@@ -6,7 +6,14 @@
           <i class="mdi mdi-arrow-left" aria-hidden="true" />
         </el-button>
         <span>{{ $t('records.record_history') }}</span>
-        <el-button class="ml-4" size="small" type="primary" plain @click="clearInvalidWarnVisible = true">
+        <el-button
+          class="ml-4"
+          size="small"
+          type="primary"
+          plain
+          :disabled="isOffline"
+          @click="clearInvalidWarnVisible = true"
+        >
           {{ $t('records.clean_invalid_record') }}
         </el-button>
 
@@ -180,7 +187,7 @@ import { isAxiosError } from 'axios'
 import { intervalToDuration } from 'date-fns'
 import { RouteNames } from '../../router'
 import { ClientService } from '../../services/ClientService'
-import { LARServerService } from '../../services/LARServerService'
+import { isOffline, LARServerService } from '../../services/LARServerService'
 import { useEffectInLifecycle } from '../../hooks'
 import { InteractionService } from '../../services/InteractionService'
 import { useI18n } from 'vue-i18n'
@@ -213,7 +220,7 @@ function onSortChange({ prop, order }: { prop: RecordSort['key']; order: 'ascend
   sortBy.value = [{ key: prop, order: nextOrder }]
 }
 
-const loading = ref(true)
+const loading = ref(!isOffline)
 const clearInvalidWarnVisible = ref(false)
 const requestingClearInvalid = ref(false)
 const alert = ref<false | { type: 'success' | 'error'; text: string }>(false)
@@ -285,6 +292,7 @@ function getBurnErrorText(task: DanmakuBurnTask) {
 watch(
   [page, pageSize, sortBy, appliedSearch, recorderId, locale, refreshKey],
   async (_, __, onCleanup) => {
+    if (isOffline) return
     const controller = new AbortController()
     onCleanup(() => controller.abort())
     const sort = sortBy.value[0]
@@ -320,6 +328,7 @@ watch(
 )
 
 onMounted(async () => {
+  if (isOffline) return
   try {
     const tasks = await LARServerService.getDanmakuBurnTasks({})
     tasks.forEach((task) => (burnTasks[task.recordId] ??= task))
