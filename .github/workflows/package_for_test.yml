@@ -82,20 +82,13 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `should_build=${shouldBuild}\nversion_changed=${versionChanged}\n`)
           NODE
 
-  build:
-    name: build on ${{ matrix.os }}
+  build_windows:
     needs: check_version
     if: needs.check_version.outputs.should_build == 'true'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [windows-latest, macos-15]
+    runs-on: windows-latest
     env:
-      # electron-builder 在 CI 机器上会因为 unpack ffmpeg-static 报错，参考了该修复方案：
-      # https://github.com/electron-userland/electron-builder/issues/3179
       USE_HARD_LINKS: false
-
-    steps:
+    steps: &build_steps
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -109,7 +102,7 @@ jobs:
           pnpm -F @autorecord/electron app:build --publish never
 
       - name: Upload Dmg
-        if: matrix.os == 'macos-15'
+        if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
           name: Test Package Dmg
@@ -118,7 +111,7 @@ jobs:
 
       # 只传版本目录下的安装包，不带 win-unpacked 里的 exe；latest.yml 和 blockmap 供客户端自动更新使用
       - name: Upload Exe
-        if: matrix.os == 'windows-latest'
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: Test Package Exe
@@ -128,63 +121,77 @@ jobs:
             apps/electron/build/*/latest.yml
           if-no-files-found: error
 
-  release:
-    name: 上传安装包到个人 Releases
-    needs: [check_version, build]
-    if: github.event_name == 'push' && needs.check_version.outputs.version_changed == 'true' && github.repository == 'jinhuan138/LiveAutoRecord' && github.ref == 'refs/heads/master'
+  build_macos:
+    needs: check_version
+    if: needs.check_version.outputs.should_build == 'true'
+    runs-on: macos-15
+    env:
+      USE_HARD_LINKS: false
+    steps: *build_steps
+
+  release_windows:
+    needs: [check_version, build_windows]
+    if: &publish_condition github.event_name == 'push' && needs.check_version.outputs.version_changed == 'true' && github.repository == 'jinhuan138/LiveAutoRecord' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # 只在更新同一个 Release 时排队，两个平台独立打包。
+    concurrency: release-${{ github.sha }}
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GH_REPO: ${{ github.repository }}
-      RELEASE_SHA: ${{ github.sha }}
-    steps:
+      PACKAGE_TYPE: Exe
+    steps: &release_steps
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 24
-      - name: 下载本次 Windows 和 macOS 安装包
-        uses: actions/download-artifact@v4
-        with:
-          pattern: Test Package *
+          name: Test Package ${{ env.PACKAGE_TYPE }}
           path: release-assets
-          merge-multiple: true
-      - name: 创建版本并上传安装包和更新文件
+      - name: 发布当前平台的安装包
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          VERSION=$(node -p "require('./apps/electron/package.json').version")
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::客户端版本号必须为 x.y.z 格式"
-            exit 1
-          fi
+          VERSION=$(jq -er '.version' apps/electron/package.json)
           TAG="v${VERSION}"
-          shopt -s nullglob globstar
-          WINDOWS=(release-assets/**/*.exe release-assets/**/*.exe.blockmap)
-          MAC=(release-assets/**/*.dmg)
-          UPDATE_INFO=(release-assets/**/latest.yml)
-          if (( ${#WINDOWS[@]} == 0 || ${#MAC[@]} == 0 )); then
-            echo "::error::缺少 Windows 或 macOS 安装包，停止发布"
-            exit 1
+          cd "release-assets/$VERSION"
+          if [[ "$PACKAGE_TYPE" == Exe ]]; then
+            ASSETS=("LAR_${VERSION}.exe" "LAR_${VERSION}.exe.blockmap" latest.yml)
+          else
+            ASSETS=("LAR_${VERSION}.dmg")
           fi
-          if (( ${#UPDATE_INFO[@]} != 1 )); then
-            echo "::error::缺少 latest.yml，Windows 客户端无法自动更新，停止发布"
-            exit 1
-          fi
-          ASSETS=("${WINDOWS[@]}" "${MAC[@]}" "${UPDATE_INFO[@]}")
+          for asset in "${ASSETS[@]}"; do
+            test -s "$asset" || { echo "::error::缺少 $asset"; exit 1; }
+          done
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            # 同一次提交允许重跑；新提交必须先升版本，避免覆盖已发布版本。
-            TAG_SHA=$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq '.sha')
-            if [[ "$TAG_SHA" != "$RELEASE_SHA" ]]; then
-              echo "::error::${TAG} 已对应其他提交，请先修改 apps/electron/package.json 的版本号"
+            TAG_SHA=$(gh api "repos/$GH_REPO/commits/$TAG" --jq '.sha')
+            if [[ "$TAG_SHA" != "$GITHUB_SHA" ]]; then
+              echo "::error::$TAG 已对应其他提交，请先升级版本号"
               exit 1
             fi
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" "${ASSETS[@]}" \
-              --target "$RELEASE_SHA" --title "$TAG" --generate-notes
+            gh release create "$TAG" "${ASSETS[@]}" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest=false
           fi
+
+          # Windows 更新清单就绪后才标为最新版，重跑旧任务时避免回退。
+          if [[ "$PACKAGE_TYPE" == Exe ]]; then
+            CURRENT=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+            if [[ -z "$CURRENT" || "$(printf '%s\n' "$CURRENT" "$TAG" | sort -V | tail -1)" == "$TAG" ]]; then
+              gh release edit "$TAG" --latest
+            fi
+          fi
+
+  release_macos:
+    needs: [check_version, build_macos]
+    if: *publish_condition
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release-${{ github.sha }}
+    env:
+      PACKAGE_TYPE: Dmg
+    steps: *release_steps
