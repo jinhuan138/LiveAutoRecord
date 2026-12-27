@@ -30,6 +30,9 @@
             {{ stateText }}
           </el-button>
         </el-tooltip>
+        <span v-else-if="recorder.checkFailed && recorder.state === 'idle'" class="text-danger">{{
+          $t('recorder.checkFailed')
+        }}</span>
         <span v-else>{{ stateText }}</span>
 
         <el-dialog

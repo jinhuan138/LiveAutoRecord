@@ -27,9 +27,7 @@ export async function getStream(
   opts: Pick<Recorder, 'channelId' | 'quality' | 'streamPriorities' | 'sourcePriorities'> & { rejectCache?: boolean },
 ) {
   const info = await getRoomInfo(opts.channelId)
-  if (!info.living) {
-    throw new Error('It must be called getStream when living')
-  }
+  if (!info.living) return null
 
   let expectStream: StreamProfile
   const streamsWithPriority = sortAndFilterStreamsByPriority(info.streams, opts.streamPriorities)

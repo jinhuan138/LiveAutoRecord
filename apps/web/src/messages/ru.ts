@@ -55,6 +55,7 @@ export default {
     delete_title: 'Удалить задачу записи',
     delete_confirmation: 'Удалить «{name}»? Текущая запись остановится. Сохранённые видео и комментарии останутся.',
     delete_failed: 'Не удалось удалить задачу записи. Попробуйте ещё раз.',
+    checkFailed: 'Не удалось проверить статус трансляции',
     state_idle: 'Свободен',
     state_recording: 'Запись',
     'state_stopping-record': 'Остановка записи',

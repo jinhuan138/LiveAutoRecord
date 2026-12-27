@@ -60,23 +60,18 @@ const ffmpegOutputOptions: string[] = ['-c', 'copy', '-movflags', 'frag_keyframe
 const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async function ({ getSavePath }) {
   if (this.recordHandle != null) return this.recordHandle
 
-  const { living, owner, title, roomId, realRoomId, ownerUserId } = await getInfo(this.channelId)
-  if (!living) return null
-
-  this.state = 'recording'
   let res
-  // TODO: 先不做什么错误处理，就简单包一下预期上会有错误的地方
   try {
-    res = await getStream({
-      channelId: this.channelId,
-      quality: this.quality,
-      streamPriorities: this.streamPriorities,
-      sourcePriorities: this.sourcePriorities,
-    })
+    res = await getStream(this)
   } catch (err) {
-    this.state = 'idle'
+    if (!this.checkFailed) this.checkFailed = true
     throw err
   }
+  if (this.checkFailed) this.checkFailed = false
+  if (!res) return null
+
+  this.state = 'recording'
+  const { owner, title, roomId, realRoomId, ownerUserId } = res
   const { currentStream: stream, sources: availableSources, streams: availableStreams } = res
   this.availableStreams = availableStreams.map((s) => s.desc)
   this.availableSources = availableSources.map((s) => s.name)

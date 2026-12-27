@@ -44,25 +44,12 @@ requester.interceptors.request.use((config) => {
   return config
 })
 
-export async function getRoomInfo(
-  webRoomId: string,
-  retryOnSpecialCode = true,
-): Promise<{
-  living: boolean
-  roomId: string
-  /** 直播间的真实（长）id，弹幕协议需要用到它而不是 web room id */
-  realRoomId: string
-  ownerUserId: string
-  owner: string
-  title: string
-  streams: StreamProfile[]
-  sources: SourceProfile[]
-}> {
+async function fetchRoom(webRoomId: string) {
   // 抖音的 'webcast/room/web/enter' api 会需要 ttwid 的 cookie，这个 cookie 是由这个请求的响应头设置的，
   // 所以在这里请求一次自动设置。
   await requester.get('https://live.douyin.com/')
 
-  const res = await requester.get<EnterRoomApiResp>('https://live.douyin.com/webcast/room/web/enter/', {
+  return requester.get<EnterRoomApiResp>('https://live.douyin.com/webcast/room/web/enter/', {
     params: {
       aid: 6383,
       live_id: 1,
@@ -82,14 +69,39 @@ export async function getRoomInfo(
       is_need_double_stream: 'false',
     },
   })
+}
 
-  // 无 cookie 时 code 为 10037
-  if (res.data.status_code === 10037 && retryOnSpecialCode) {
-    // resp 自动设置 cookie
-    await requester.get('https://live.douyin.com/favicon.ico')
-    return getRoomInfo(webRoomId, false)
+async function fetchRoomWithRetry(webRoomId: string) {
+  let res
+  try {
+    res = await fetchRoom(webRoomId)
+  } catch (err) {
+    if (!axios.isAxiosError(err) || axios.isCancel(err) || (err.response && err.response.status < 500)) throw err
   }
 
+  if (res?.data.status_code === 10037) {
+    // 无 cookie 时先补齐 cookie
+    await requester.get('https://live.douyin.com/favicon.ico')
+  } else if (!res || [10001, 30003].includes(res.data.status_code)) {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+  } else {
+    return res
+  }
+  return fetchRoom(webRoomId)
+}
+
+export async function getRoomInfo(webRoomId: string): Promise<{
+  living: boolean
+  roomId: string
+  /** 直播间的真实（长）id，弹幕协议需要用到它而不是 web room id */
+  realRoomId: string
+  ownerUserId: string
+  owner: string
+  title: string
+  streams: StreamProfile[]
+  sources: SourceProfile[]
+}> {
+  const res = await fetchRoomWithRetry(webRoomId)
   assert(
     res.data.status_code === 0,
     `Unexpected resp, code ${res.data.status_code}, msg ${res.data.data}, id ${webRoomId}`,

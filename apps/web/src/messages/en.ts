@@ -55,6 +55,7 @@ export default {
     delete_title: 'Delete recording task',
     delete_confirmation: 'Delete “{name}”? Any active recording will stop. Saved videos and comments will be kept.',
     delete_failed: 'Could not delete the recording task. Try again.',
+    checkFailed: 'Live status check failed',
     state_idle: 'Idle',
     state_recording: 'Recording',
     'state_stopping-record': 'Stopping recording',

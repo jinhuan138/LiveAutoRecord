@@ -54,6 +54,7 @@ export default {
     delete_title: '删除录制任务',
     delete_confirmation: '删除「{name}」？正在进行的录制会停止，已保存的录像和弹幕会保留。',
     delete_failed: '删除录制任务失败，请重试。',
+    checkFailed: '开播检查失败',
     state_idle: '空闲',
     state_recording: '正在录制',
     'state_stopping-record': '正在终止录制',
