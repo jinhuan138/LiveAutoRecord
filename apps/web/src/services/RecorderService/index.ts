@@ -9,28 +9,48 @@ import { Subscription, tap } from 'rxjs'
 import { useStore } from '../../store'
 import { singleton } from '../../utils'
 import { LARServerService } from '../LARServerService'
+import { serverMessagesOpened } from '../LARServerService/server_messages'
 
 let fetched = false
+let changedIds: Set<ClientRecorder['id']> | undefined
+let syncAgain = false
 
-async function _getReactiveRecorders() {
-  const store = useStore()
+const syncRecorders = singleton(async () => {
+  const { recorders } = useStore()
+  do {
+    syncAgain = false
+    const changed = new Set<ClientRecorder['id']>()
+    changedIds = changed
+    try {
+      // TODO: 虽然 API 设计了分页，但考虑到要结合实时性的复杂度，目前先全量取。
+      const { items } = await LARServerService.getRecorders({ page: 1, pageSize: 9999 })
+      // Keep live changes received during the request and preserve reactive references.
+      const current = new Map(recorders.map((r) => [r.id, r]))
+      const next = new Map(items.map((r) => [r.id, r]))
+      for (const id of changed) {
+        const recorder = current.get(id)
+        if (recorder) next.set(id, recorder)
+        else next.delete(id)
+      }
+      const merged = Array.from(next.values(), (r) => Object.assign(current.get(r.id) ?? {}, r))
+      recorders.splice(0, recorders.length, ...merged)
+      fetched = true
+    } catch (error) {
+      if (!syncAgain) throw error
+    } finally {
+      changedIds = undefined
+    }
+  } while (syncAgain)
+})
 
-  if (!fetched) {
-    // TODO: 最好先确保 es 已经连上，不然可能会丢一部分事件，不过这个优化应该在 es 做了断线重连
-    // 后再做，不然还是会丢事件。
-    // TODO: 虽然 API 设计了分页，但考虑到要结合实时性的复杂度，目前先全量取。
-    const res = await LARServerService.getRecorders({ page: 1, pageSize: 9999 })
-    // TODO: 没测试直接重设 store.recorders 会不会有问题，保险起见先用 splice 了。
-    store.recorders.splice(0, store.recorders.length, ...res.items)
-    fetched = true
-  }
-
-  return store.recorders
+async function getReactiveRecorders() {
+  if (!fetched) await syncRecorders()
+  return useStore().recorders
 }
-const getReactiveRecorders = singleton(_getReactiveRecorders)
 
 function addOrUpdateRecorderCache(recorder: ClientRecorder): ClientRecorder {
   const store = useStore()
+  changedIds?.add(recorder.id)
   const existedRecorder = store.recorders.find((r) => r.id === recorder.id)
   if (existedRecorder == null) {
     // 不能直接返回传入的 recorder，要给一个 reactive 的版本。
@@ -44,6 +64,7 @@ function addOrUpdateRecorderCache(recorder: ClientRecorder): ClientRecorder {
 
 function removeRecorderCache(id: ClientRecorder['id']): void {
   const store = useStore()
+  changedIds?.add(id)
   const idx = store.recorders.findIndex((r) => r.id === id)
   if (idx === -1) return
   store.recorders.splice(idx, 1)
@@ -114,6 +135,12 @@ function startUpdateRecordersOnServerMessage() {
 function startUpdateStoreOnServerMessage() {
   const sub = new Subscription()
   sub.add(startUpdateRecordersOnServerMessage())
+  sub.add(
+    serverMessagesOpened.subscribe(() => {
+      if (changedIds) syncAgain = true
+      else if (fetched) syncRecorders().catch(console.error)
+    }),
+  )
   return () => sub.unsubscribe()
 }
 

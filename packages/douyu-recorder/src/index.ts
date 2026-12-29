@@ -83,7 +83,6 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   this.availableSources = availableSources.map((s) => s.name)
   this.usedStream = stream.name
   this.usedSource = stream.source
-  // TODO: emit update event
 
   const savePath = getSavePath({ owner, title })
   const recordSavePath = savePath
@@ -192,22 +191,16 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   // TODO: 需要一个机制防止空录制，比如检查文件的大小变化、ffmpeg 的输出、直播状态等
 
   const stop = singleton<RecordHandle['stop']>(async (reason?: string) => {
-    if (!this.recordHandle) return
+    if (this.recordHandle?.stop !== stop) return
+    isEnded = true
     this.state = 'stopping-record'
-    // TODO: emit update event
 
     timeoutChecker.stop()
 
     // 如果给 SIGKILL 信号会非正常退出，SIGINT 可以被 ffmpeg 正常处理。
     // TODO: fluent-ffmpeg 好像没处理好这个 SIGINT 导致的退出信息，会抛一个错。
     command.kill('SIGINT')
-    try {
-      // TODO: 这里可能会有内存泄露，因为事件还没清，之后再检查下看看。
-      client.stop()
-    } catch (err) {
-      // TODO: 这个 stop 经常报错，这里先把错误吞掉，以后再处理。
-      this.emit('DebugLog', { type: 'common', text: String(err) })
-    }
+    client.stop()
     extraDataController.setMeta({ recordStopTimestamp: Date.now() })
     await extraDataController.finalize().catch((error) => {
       this.emit('DebugLog', { type: 'danmaku', text: `Failed to write recording metadata: ${String(error)}` })
@@ -216,7 +209,6 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
     this.usedStream = undefined
     this.usedSource = undefined
     // TODO: other codes
-    // TODO: emit update event
 
     this.emit('RecordStop', { recordHandle: this.recordHandle, reason })
     this.recordHandle = undefined

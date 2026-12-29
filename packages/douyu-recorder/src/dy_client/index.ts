@@ -70,34 +70,19 @@ export function createDYClient(
   } = {},
 ): DYClient {
   let ws: WebSocket | null = null
-  let coder = new BufferCoder()
-  let heartbeatTimer: NodeJS.Timer | null = null
+  let coder: BufferCoder
+  let heartbeatTimer: NodeJS.Timeout | undefined
+  let reconnectTimer: NodeJS.Timeout | undefined
+  let reconnectDelay = 1000
 
-  const send = (message: Record<string, unknown>) => ws?.send(coder.encode(STT.serialize(message)))
+  const send = (message: Record<string, unknown>) => {
+    if (ws?.readyState === WebSocket.OPEN) ws.send(coder.encode(STT.serialize(message)))
+  }
 
   const sendLogin = () => send({ type: 'loginreq', roomid: channelId })
   const sendJoinGroup = () => send({ type: 'joingroup', rid: channelId, gid: -9999 })
   const sendHeartbeat = () => send({ type: 'mrkl' })
   const sendLogout = () => send({ type: 'logout' })
-
-  const onOpen = () => {
-    sendLogin()
-    sendJoinGroup()
-    heartbeatTimer = setInterval(sendHeartbeat, 45e3)
-  }
-
-  const onClose = () => {
-    sendLogout()
-    if (heartbeatTimer) {
-      clearInterval(heartbeatTimer)
-      heartbeatTimer = null
-    }
-  }
-
-  const onError = (err: unknown) => {
-    console.error(err)
-    // TODO: 自动重连
-  }
 
   const onMessage = (message: unknown) => {
     if (typeof message != 'object' || message == null || !('type' in message)) {
@@ -113,16 +98,34 @@ export function createDYClient(
   }
 
   const start = () => {
-    if (ws != null) return
+    if (ws || reconnectTimer) return
 
-    ws = new WebSocket(getRandomPortWSURL())
+    const socket = new WebSocket(getRandomPortWSURL())
+    ws = socket
     coder = new BufferCoder()
-
-    ws.binaryType = 'arraybuffer'
-    ws.on('open', onOpen)
-    ws.on('error', onError)
-    ws.on('close', onClose)
-    ws.on('message', (data) => {
+    socket.binaryType = 'arraybuffer'
+    socket.on('open', () => {
+      if (ws !== socket) return
+      reconnectDelay = 1000
+      sendLogin()
+      sendJoinGroup()
+      heartbeatTimer = setInterval(sendHeartbeat, 45e3)
+    })
+    socket.on('error', (err) => {
+      if (ws === socket) console.error(err)
+    })
+    socket.on('close', () => {
+      if (ws !== socket) return
+      ws = null
+      clearInterval(heartbeatTimer)
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined
+        start()
+      }, reconnectDelay)
+      reconnectDelay = Math.min(reconnectDelay * 2, 30000)
+    })
+    socket.on('message', (data) => {
+      if (ws !== socket) return
       if (!(data instanceof ArrayBuffer)) {
         throw new Error('Do not meet the types of ws.binaryType expected')
       }
@@ -135,10 +138,17 @@ export function createDYClient(
   }
 
   const stop = () => {
-    if (ws == null) return
+    clearTimeout(reconnectTimer)
+    reconnectTimer = undefined
+    reconnectDelay = 1000
+    clearInterval(heartbeatTimer)
+    const socket = ws
+    if (!socket) return
 
-    onClose()
+    sendLogout()
     ws = null
+    if (socket.readyState === WebSocket.CONNECTING) socket.terminate()
+    else socket.close()
   }
 
   if (!opts.notAutoStart) {

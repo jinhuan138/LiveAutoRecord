@@ -1,11 +1,14 @@
 import { Observable, Subject } from 'rxjs'
 import type { SSEMessage } from '@autorecord/http-server'
 
+const openSubject = new Subject<void>()
+export const serverMessagesOpened = openSubject.asObservable()
+
 const eventSubject = new Subject<SSEMessage>()
 
 export function connectServerMessages(baseURL: string) {
   const es = new EventSource(`${baseURL}/events`)
-  // TODO: 之后再处理
+  es.onopen = () => openSubject.next()
   es.onerror = console.error
   es.onmessage = (e) => {
     const msg = JSON.parse(e.data) as SSEMessage

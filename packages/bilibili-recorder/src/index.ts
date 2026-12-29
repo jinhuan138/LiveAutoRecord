@@ -84,7 +84,6 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   this.availableSources = availableSources.map((s) => s.name)
   this.usedStream = stream.name
   this.usedSource = stream.source
-  // TODO: emit update event
 
   const savePath = getSavePath({ owner, title })
   const recordSavePath = savePath
@@ -202,9 +201,9 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   // TODO: 需要一个机制防止空录制，比如检查文件的大小变化、ffmpeg 的输出、直播状态等
 
   const stop = singleton<RecordHandle['stop']>(async (reason?: string) => {
-    if (!this.recordHandle) return
+    if (this.recordHandle?.stop !== stop) return
+    isEnded = true
     this.state = 'stopping-record'
-    // TODO: emit update event
 
     timeoutChecker.stop()
 
@@ -221,7 +220,6 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
     this.usedStream = undefined
     this.usedSource = undefined
     // TODO: other codes
-    // TODO: emit update event
 
     this.emit('RecordStop', { recordHandle: this.recordHandle, reason })
     this.recordHandle = undefined
