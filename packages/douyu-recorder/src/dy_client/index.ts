@@ -72,6 +72,7 @@ export function createDYClient(
   let ws: WebSocket | null = null
   let coder: BufferCoder
   let heartbeatTimer: NodeJS.Timeout | undefined
+  let readTimer: NodeJS.Timeout | undefined
   let reconnectTimer: NodeJS.Timeout | undefined
   let reconnectDelay = 1000
 
@@ -100,13 +101,20 @@ export function createDYClient(
   const start = () => {
     if (ws || reconnectTimer) return
 
-    const socket = new WebSocket(getRandomPortWSURL())
+    const socket = new WebSocket(getRandomPortWSURL(), { handshakeTimeout: 15000 })
+    const resetReadTimeout = () => {
+      clearTimeout(readTimer)
+      readTimer = setTimeout(() => {
+        if (ws === socket) socket.terminate()
+      }, 100e3)
+    }
     ws = socket
     coder = new BufferCoder()
     socket.binaryType = 'arraybuffer'
     socket.on('open', () => {
       if (ws !== socket) return
       reconnectDelay = 1000
+      resetReadTimeout()
       sendLogin()
       sendJoinGroup()
       heartbeatTimer = setInterval(sendHeartbeat, 45e3)
@@ -118,6 +126,7 @@ export function createDYClient(
       if (ws !== socket) return
       ws = null
       clearInterval(heartbeatTimer)
+      clearTimeout(readTimer)
       reconnectTimer = setTimeout(() => {
         reconnectTimer = undefined
         start()
@@ -130,6 +139,7 @@ export function createDYClient(
         throw new Error('Do not meet the types of ws.binaryType expected')
       }
 
+      resetReadTimeout()
       coder.decode(data, (messageText) => {
         const message = STT.deserialize(messageText)
         onMessage(message)
@@ -142,6 +152,7 @@ export function createDYClient(
     reconnectTimer = undefined
     reconnectDelay = 1000
     clearInterval(heartbeatTimer)
+    clearTimeout(readTimer)
     const socket = ws
     if (!socket) return
 

@@ -1,4 +1,6 @@
+import fs from 'fs'
 import path from 'path'
+import { getRecordExtraDataPath, recordExtraDataExists } from './record_extra_data_controller'
 import mitt, { Emitter } from 'mitt'
 import * as R from 'ramda'
 import formatTemplate from 'string-template'
@@ -115,7 +117,8 @@ export interface RecorderManager<
 
   recorders: Recorder<E>[]
   addRecorder: (this: RecorderManager<ME, P, PE, E>, opts: RecorderCreateOpts<E>) => Recorder<E>
-  removeRecorder: (this: RecorderManager<ME, P, PE, E>, recorder: Recorder<E>) => void
+  checkRecorder: (recorder: Recorder<E>) => Promise<RecordHandle | null>
+  removeRecorder: (this: RecorderManager<ME, P, PE, E>, recorder: Recorder<E>) => Promise<void>
 
   autoCheckLiveStatusAndRecord: boolean
   autoCheckInterval: number
@@ -145,14 +148,16 @@ export function createRecorderManager<
 >(opts: RecorderManagerCreateOpts<ME, P, PE, E>): RecorderManager<ME, P, PE, E> {
   const recorders: Recorder<E>[] = []
 
+  const pendingPaths = new Set<string>()
+  const removed = new WeakSet<Recorder<E>>()
+  const needsCheck = (r: Recorder<E>) => !removed.has(r) && !r.disableAutoCheck && !r.recordHandle
+
   let checkLoopTimer: NodeJS.Timeout | undefined
 
   const multiThreadCheck = async (manager: RecorderManager<ME, P, PE, E>) => {
     // TODO: 先用写死的数量，后面改成可以设置的
     const maxThreadCount = 3
-    // 这里暂时不打算用 state == recording 来过滤，provider 必须内部自己处理录制过程中的 check，
-    // 这样可以防止一些意外调用 checkLiveStatusAndRecord 时出现重复录制。
-    const needCheckRecorders = recorders.filter((r) => !r.disableAutoCheck)
+    const needCheckRecorders = recorders.filter(needsCheck)
 
     // 记录每个 provider 的下一次可用检查时间，用于在并发线程间强制最小检查间隔，
     // 防止同一平台的多个房间被过于密集地检查而触发反爬。
@@ -160,7 +165,7 @@ export function createRecorderManager<
 
     const checkOnce = async () => {
       const recorder = needCheckRecorders.shift()
-      if (recorder == null) return
+      if (recorder == null || !needsCheck(recorder)) return
 
       const providerId = recorder.toJSON().providerId
       const provider = manager.providers.find((p) => p.id === providerId)
@@ -176,13 +181,7 @@ export function createRecorderManager<
         }
       }
 
-      if (recorder.disableAutoCheck) return
-
-      await recorder.checkLiveStatusAndRecord({
-        getSavePath(data) {
-          return genSavePathFromRule(manager, recorder, data)
-        },
-      })
+      if (needsCheck(recorder)) await manager.checkRecorder(recorder)
     }
 
     const threads = R.range(0, maxThreadCount).map(async () => {
@@ -220,19 +219,44 @@ export function createRecorderManager<
       recorder.on('RecordStop', ({ recordHandle, reason }) =>
         this.emit('RecordStop', { recorder, recordHandle, reason }),
       )
-      recorder.on('Updated', (keys) => this.emit('RecorderUpdated', { recorder, keys }))
+      recorder.on('Updated', (keys) => {
+        if (!removed.has(recorder)) this.emit('RecorderUpdated', { recorder, keys })
+      })
       recorder.on('DebugLog', (log) => this.emit('RecorderDebugLog', { recorder, ...log }))
 
       this.emit('RecorderAdded', recorder)
 
       return recorder
     },
-    removeRecorder(recorder) {
-      const idx = this.recorders.findIndex((item) => item === recorder)
+    async checkRecorder(recorder) {
+      let reserved: string | undefined
+      try {
+        return await recorder.checkLiveStatusAndRecord({
+          isCancelled: () => removed.has(recorder),
+          getSavePath(data) {
+            const file = genSavePathFromRule(manager, recorder, data, pendingPaths)
+            reserved = recordingPathKey(file)
+            pendingPaths.add(reserved)
+            return file
+          },
+        })
+      } finally {
+        if (reserved) pendingPaths.delete(reserved)
+      }
+    },
+    async removeRecorder(recorder) {
+      const idx = this.recorders.indexOf(recorder)
       if (idx === -1) return
-      recorder.recordHandle?.stop('remove recorder')
+      removed.add(recorder)
       this.recorders.splice(idx, 1)
-      this.emit('RecorderRemoved', recorder)
+      const handle = recorder.recordHandle
+      if (handle) pendingPaths.add(recordingPathKey(handle.savePath))
+      try {
+        if (handle) await handle.stop('remove recorder')
+      } finally {
+        if (handle) pendingPaths.delete(recordingPathKey(handle.savePath))
+        this.emit('RecorderRemoved', recorder)
+      }
     },
 
     autoCheckLiveStatusAndRecord: opts.autoCheckLiveStatusAndRecord ?? true,
@@ -315,6 +339,11 @@ export function createRecorderManager<
   return proxyManager
 }
 
+function recordingPathKey(file: string): string {
+  const metadata = path.resolve(getRecordExtraDataPath(file))
+  return process.platform === 'win32' ? metadata.toLowerCase() : metadata
+}
+
 export function genSavePathFromRule<
   ME extends AnyObject,
   P extends RecorderProvider<AnyObject>,
@@ -327,16 +356,28 @@ export function genSavePathFromRule<
     owner: string
     title: string
   },
+  pendingPaths?: ReadonlySet<string>,
 ): string {
   // TODO: 这里随便写的，后面再优化
   const provider = manager.providers.find((p) => p.id === recorder.toJSON().providerId)
 
-  return renderSavePathRule(manager, {
+  const file = renderSavePathRule(manager, {
     platform: provider?.name ?? 'unknown',
     channelId: recorder.channelId,
     remarks: recorder.remarks ?? '',
     ...extData,
   })
+  const { dir, name, ext } = path.parse(file)
+  const active = new Set(pendingPaths)
+  for (const item of manager.recorders) {
+    if (item.recordHandle) active.add(recordingPathKey(item.recordHandle.savePath))
+  }
+  let candidate = file
+  let suffix = 1
+  while (active.has(recordingPathKey(candidate)) || fs.existsSync(candidate) || recordExtraDataExists(candidate)) {
+    candidate = path.join(dir, `${name} (${suffix++})${ext}`)
+  }
+  return candidate
 }
 
 export function renderSavePathRule(

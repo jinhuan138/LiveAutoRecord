@@ -147,10 +147,17 @@ export function memoizeDebounce<T extends (...args: any) => any>(
 (...args: Parameters<T>) => ReturnType<T> | undefined {
   const { resolver, ...debounceOpts } = opts
 
-  const mem = memoize<(...args: Parameters<T>) => DebouncedFunc<T>>(
-    (...args) => debounce(func, wait, debounceOpts),
-    resolver,
-  )
+  const mem = memoize<(...args: Parameters<T>) => DebouncedFunc<T>>((...args): DebouncedFunc<T> => {
+    const key = resolver ? resolver(...args) : args[0]
+    return debounce(
+      function (this: unknown, ...latest: Parameters<T>) {
+        mem.cache.delete(key)
+        return func.apply(this, latest)
+      } as T,
+      wait,
+      debounceOpts,
+    )
+  }, resolver)
 
   return function (this: unknown, ...args: Parameters<T>) {
     const debounced = mem.apply(this, args)

@@ -57,7 +57,7 @@ function createRecorder(opts: RecorderCreateOpts): Recorder {
 }
 
 const ffmpegOutputOptions: string[] = ['-c', 'copy', '-movflags', 'frag_keyframe', '-min_frag_duration', '60000000']
-const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async function ({ getSavePath }) {
+const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async function ({ getSavePath, isCancelled }) {
   if (this.recordHandle != null) return this.recordHandle
 
   let res
@@ -68,7 +68,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
     throw err
   }
   if (this.checkFailed) this.checkFailed = false
-  if (!res) return null
+  if (!res || isCancelled?.()) return null
 
   this.state = 'recording'
   const { owner, title, roomId, realRoomId, ownerUserId } = res

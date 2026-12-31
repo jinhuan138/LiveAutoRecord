@@ -349,7 +349,9 @@ const genSRT = async (record: Record) => {
   record.generatingSRT = true
   try {
     const file = await LARServerService.createRecordSRT({ id: record.id })
-    // TODO: 通知
+    alert.value = { type: 'success', text: t('records.file_generated', { file }) }
+  } catch (err) {
+    alert.value = { type: 'error', text: getRequestErrorText(err) }
   } finally {
     record.generatingSRT = false
   }

@@ -14,8 +14,12 @@ import { serverMessagesOpened } from '../LARServerService/server_messages'
 let fetched = false
 let changedIds: Set<ClientRecorder['id']> | undefined
 let syncAgain = false
+let retryTimer: number | undefined
+let retryDelay = 1000
 
 const syncRecorders = singleton(async () => {
+  window.clearTimeout(retryTimer)
+  retryTimer = undefined
   const { recorders } = useStore()
   do {
     syncAgain = false
@@ -35,8 +39,13 @@ const syncRecorders = singleton(async () => {
       const merged = Array.from(next.values(), (r) => Object.assign(current.get(r.id) ?? {}, r))
       recorders.splice(0, recorders.length, ...merged)
       fetched = true
+      retryDelay = 1000
     } catch (error) {
-      if (!syncAgain) throw error
+      if (!syncAgain) {
+        console.error(error)
+        retryTimer = window.setTimeout(() => void syncRecorders(), retryDelay)
+        retryDelay = Math.min(retryDelay * 2, 30000)
+      }
     } finally {
       changedIds = undefined
     }
@@ -135,10 +144,11 @@ function startUpdateRecordersOnServerMessage() {
 function startUpdateStoreOnServerMessage() {
   const sub = new Subscription()
   sub.add(startUpdateRecordersOnServerMessage())
+  sub.add(() => window.clearTimeout(retryTimer))
   sub.add(
     serverMessagesOpened.subscribe(() => {
       if (changedIds) syncAgain = true
-      else if (fetched) syncRecorders().catch(console.error)
+      else if (fetched || retryTimer != null) void syncRecorders()
     }),
   )
   return () => sub.unsubscribe()

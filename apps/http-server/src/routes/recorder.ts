@@ -1,4 +1,3 @@
-import { genSavePathFromRule } from '@autorecord/manager'
 import { Router } from 'express'
 import { addRecorderWithAutoIncrementId, recorderManager } from '../manager'
 import { pick } from '../utils'
@@ -51,11 +50,11 @@ function updateRecorder(args: API.updateRecorder.Args): API.updateRecorder.Resp 
   return recorderToClient(recorder)
 }
 
-function removeRecorder(args: API.removeRecorder.Args): API.removeRecorder.Resp {
+async function removeRecorder(args: API.removeRecorder.Args): Promise<API.removeRecorder.Resp> {
   const recorder = recorderManager.recorders.find((item) => item.id === args.id)
   if (recorder == null) return null
 
-  recorderManager.removeRecorder(recorder)
+  await recorderManager.removeRecorder(recorder)
   return null
 }
 
@@ -64,11 +63,8 @@ async function startRecord(args: API.startRecord.Args): Promise<API.startRecord.
   if (recorder == null) throw new Error('404')
 
   if (recorder.recordHandle == null) {
-    await recorder.checkLiveStatusAndRecord({
-      getSavePath(data) {
-        return genSavePathFromRule(recorderManager, recorder, data)
-      },
-    })
+    await recorderManager.checkRecorder(recorder)
+    if (!recorderManager.recorders.includes(recorder)) throw new Error('404')
   }
 
   return recorderToClient(recorder)
@@ -85,6 +81,7 @@ async function stopRecord(args: API.stopRecord.Args): Promise<API.stopRecord.Res
     await startRecord(args)
   }
   await recorder.recordHandle?.stop('manual stop')
+  if (!recorderManager.recorders.includes(recorder)) throw new Error('404')
   return recorderToClient(recorder)
 }
 
@@ -162,10 +159,12 @@ router
 
     res.json({ payload: updateRecorder({ id, ...patch }) })
   })
-  .delete((req, res) => {
-    const { id } = req.params
-    res.json({ payload: removeRecorder({ id }) })
-  })
+  .delete(
+    asyncRouteHandler(async (req, res) => {
+      const { id } = req.params
+      res.json({ payload: await removeRecorder({ id }) })
+    }),
+  )
 
 router.route('/recorders/:id/start_record').post(
   asyncRouteHandler(async (req, res) => {

@@ -58,11 +58,11 @@ function createRecorder(opts: RecorderCreateOpts): Recorder {
 }
 
 const ffmpegOutputOptions: string[] = ['-c', 'copy', '-movflags', 'frag_keyframe', '-min_frag_duration', '60000000']
-const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async function ({ getSavePath }) {
+const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async function ({ getSavePath, isCancelled }) {
   if (this.recordHandle != null) return this.recordHandle
 
   const { living, owner, title } = await getInfo(this.channelId)
-  if (!living) return null
+  if (!living || isCancelled?.()) return null
 
   this.state = 'recording'
   let res
@@ -84,6 +84,7 @@ const checkLiveStatusAndRecord: Recorder['checkLiveStatusAndRecord'] = async fun
   this.usedStream = stream.name
   this.usedSource = stream.source
 
+  if (isCancelled?.()) return null
   const savePath = getSavePath({ owner, title })
   const recordSavePath = savePath
   try {

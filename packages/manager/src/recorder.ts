@@ -78,6 +78,7 @@ export interface Recorder<E extends AnyObject = UnknownObject>
   checkLiveStatusAndRecord: (
     this: Recorder<E>,
     opts: {
+      isCancelled?: () => boolean
       getSavePath(data: { owner: string; title: string }): string
     },
   ) => Promise<RecordHandle | null>
