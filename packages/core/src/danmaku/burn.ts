@@ -32,6 +32,7 @@ export class DanmakuBurnError extends Error {
 export interface VideoInfo {
   width?: number
   height?: number
+  fps?: number
   /** 秒 */
   duration?: number
 }
@@ -68,6 +69,8 @@ export function probeVideo(videoPath: string): Promise<VideoInfo> {
         if (resolution && info.width == null) {
           info.width = Number(resolution[1])
           info.height = Number(resolution[2])
+          const fps = /([\d.]+) fps\b/.exec(line)
+          if (fps) info.fps = Number(fps[1])
         }
       })
       .on('error', (err: Error) => {
@@ -160,7 +163,21 @@ export async function burnDanmaku(opts: BurnDanmakuOpts): Promise<BurnDanmakuRes
     }
 
     throwIfAborted(signal)
+    const output = await probeVideo(tmpOutputPath)
+    throwIfAborted(signal)
+    if (
+      !output.width ||
+      !output.duration ||
+      (videoInfo.duration && Math.abs(output.duration - videoInfo.duration) > Math.max(3, videoInfo.duration * 0.05)) ||
+      (videoInfo.fps && output.fps != null && output.fps < videoInfo.fps * 0.5)
+    ) {
+      throw new DanmakuBurnError(
+        'FFMPEG_FAILED',
+        `Invalid burn output: ${videoInfo.duration}s / ${videoInfo.fps} fps -> ${output.duration}s / ${output.fps} fps`,
+      )
+    }
     await fs.promises.rename(tmpOutputPath, outputPath)
+    opts.onProgress?.(1)
     return {
       outputPath,
       encoder: usedEncoder,
@@ -199,6 +216,11 @@ function runBurn(
         '-map',
         '0:a?',
         ...encoderArgs[opts.encoder],
+        // 直播断流可能让推测帧率极低。按毫秒保留原始帧间隔，避免不同帧被舍入到同一时间。
+        '-fps_mode:v',
+        'vfr',
+        '-enc_time_base:v',
+        '1:1000',
         '-c:a',
         'copy',
         '-max_muxing_queue_size',
@@ -219,7 +241,7 @@ function runBurn(
       })
       .on('progress', (progress: { timemark?: string }) => {
         if (!duration || !progress.timemark) return
-        opts.onProgress?.(Math.max(0, Math.min(1, parseTimemark(progress.timemark) / duration)))
+        opts.onProgress?.(Math.max(0, Math.min(0.99, parseTimemark(progress.timemark) / duration)))
       })
       .on('error', (err: Error) => {
         signal?.removeEventListener('abort', onAbort)
@@ -237,7 +259,6 @@ function runBurn(
           reject(new DanmakuBurnError('ABORTED', 'Aborted'))
           return
         }
-        opts.onProgress?.(1)
         resolve()
       })
 
